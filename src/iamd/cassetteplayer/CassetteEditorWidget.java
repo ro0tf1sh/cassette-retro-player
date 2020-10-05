@@ -2,17 +2,27 @@ package iamd.cassetteplayer;
 
 import java.awt.BorderLayout;
 import java.awt.Color;
+import java.awt.Component;
+import java.awt.Dimension;
 import java.awt.Font;
+import java.awt.Graphics;
+import java.awt.Graphics2D;
 import java.awt.GridLayout;
 import java.awt.event.ActionEvent;
 import java.awt.event.ActionListener;
+import java.awt.event.ComponentAdapter;
+import java.awt.event.ComponentEvent;
 import java.awt.event.MouseEvent;
 import java.awt.event.MouseListener;
+import java.awt.geom.AffineTransform;
+import java.awt.geom.Rectangle2D;
 import java.io.IOException;
+import java.lang.reflect.Field;
 import java.util.ArrayList;
 import java.util.Arrays;
 
 import javax.swing.JButton;
+import javax.swing.JColorChooser;
 import javax.swing.JComponent;
 import javax.swing.JLabel;
 import javax.swing.JMenuItem;
@@ -22,6 +32,7 @@ import javax.swing.JScrollPane;
 import javax.swing.JTable;
 import javax.swing.border.Border;
 import javax.swing.border.EmptyBorder;
+import javax.swing.border.EtchedBorder;
 import javax.swing.border.LineBorder;
 import javax.swing.border.TitledBorder;
 import javax.swing.table.DefaultTableModel;
@@ -29,6 +40,9 @@ import javax.swing.table.DefaultTableModel;
 import iamd.cassetteplayer.Cassette.Side;
 import iamd.ui.BorderListPanelGenerator;
 import iamd.ui.ErrorMessage;
+import iamd.ui.GraphicsPanel;
+import iamd.ui.GraphicsPanel.PanelMovement;
+import iamd.ui.GraphicsPanel.Reverse;
 import iamd.ui.TextLineEditor;
 
 @SuppressWarnings("serial")
@@ -79,6 +93,11 @@ public class CassetteEditorWidget extends JPanel
         }
     };
 
+    public Color caseColor = Color.white;
+    public Color spoolColor = Color.white;
+    public Color labelColor = Color.white;
+    public Color textColor  = Color.white;
+    
     public String headerLineA = "", bodyTextA = "";
     public String headerLineB = "", bodyTextB = "";
     
@@ -89,17 +108,53 @@ public class CassetteEditorWidget extends JPanel
     
     private Cassette currentCassette;
 
-    static protected JComponent componentWithBorder(JComponent component, Border border)
+    JPanel cassettePreviewPanel = new GraphicsPanel(PanelMovement.NO, Reverse.NO)
     {
-        JPanel panel = new JPanel(new BorderLayout());
-        panel.setBorder(border);
-        panel.add(component);
-        return panel;
-    }
+        {
+            this.addComponentListener(new ComponentAdapter()
+            {
+                @Override
+                public void componentShown(ComponentEvent e)
+                {
+                    this.componentResized(e);
+                }
+                
+                @Override
+                public void componentResized(ComponentEvent e)
+                {
+                    initializeBoundingBox(
+                            new Rectangle2D.Double(0, 0, 
+                                    CassettePainter.CASSETTE_IMAGE_SIZE.width, 
+                                    CassettePainter.CASSETTE_IMAGE_SIZE.height));
 
+                    if (currentCassette != null)
+                        currentCassette.getCassettePainter().invalidateCache();
+                }
+            });
+        }
+
+        @Override
+        protected void paint(Graphics2D g2, AffineTransform tx2, Dimension size)
+        {
+            if (currentCassette != null)
+                currentCassette.getCassettePainter().paintCassette(g2, getSize(), tx2, 0, 1, 0);
+        }
+    };
+    
     public CassetteEditorWidget(CassetteLibraryDataModel libraryDataModel)
     {
         this.setLayout(new BorderLayout());
+        
+        BorderListPanelGenerator generatorPainter = new BorderListPanelGenerator(BorderLayout.NORTH);
+        generatorPainter.add(createColorEditor("Case color:",  this, "caseColor"));
+        generatorPainter.add(createColorEditor("Label color:", this, "labelColor"));
+        generatorPainter.add(createColorEditor("Text color:",  this, "textColor"));
+        generatorPainter.add(createColorEditor("Spool color:", this, "spoolColor"));
+        
+        JPanel painterPanel = new JPanel(new GridLayout(1, 2));
+        painterPanel.add(generatorPainter.extractPanel());
+        painterPanel.add(this.cassettePreviewPanel);
+        
         
         this.tableModelA.setColumnIdentifiers(new Object[] { "Title", "Artist", "Album", "Duration"});
         this.tableModelB.setColumnIdentifiers(new Object[] { "Title", "Artist", "Album", "Duration"});
@@ -113,22 +168,8 @@ public class CassetteEditorWidget extends JPanel
         tableB.setModel(this.tableModelB);
 
         BorderListPanelGenerator generatorA = new BorderListPanelGenerator(BorderLayout.NORTH);
-
-        {
-            JPanel messagePanel = new JPanel(new BorderLayout());
-            messagePanel.add(componentWithBorder(new JLabel("Header line:"), new EmptyBorder(2, 5, 2, 5)), BorderLayout.WEST);
-            headerLineEditorA.bindValue(this, "headerLineA");
-            messagePanel.add(headerLineEditorA);
-            generatorA.add(componentWithBorder(messagePanel, new EmptyBorder(2, 2, 2, 2)));
-        }
-        
-        {
-            JPanel messagePanel = new JPanel(new BorderLayout());
-            messagePanel.add(componentWithBorder(new JLabel("Body text:"), new EmptyBorder(2, 5, 2, 5)), BorderLayout.WEST);
-            bodyTextEditorA.bindValue(this, "bodyTextA");
-            messagePanel.add(bodyTextEditorA);
-            generatorA.add(componentWithBorder(messagePanel, new EmptyBorder(2, 2, 2, 2)));
-        }
+        generatorA.add(createTextLineEditor(headerLineEditorA, "Header line:", this, "headerLineA"));
+        generatorA.add(createTextLineEditor(bodyTextEditorA,   "Body text:",   this, "bodyTextA"));
 
         BorderListPanelGenerator tableAGenerator = new BorderListPanelGenerator(BorderLayout.NORTH);
         tableAGenerator.add(tableA.getTableHeader());
@@ -136,63 +177,28 @@ public class CassetteEditorWidget extends JPanel
         generatorA.add(componentWithBorder(componentWithBorder(tableAGenerator.extractPanel(), new LineBorder(Color.LIGHT_GRAY)), new EmptyBorder(2, 2, 2, 2)));
         
         BorderListPanelGenerator generatorB = new BorderListPanelGenerator(BorderLayout.NORTH);
-
-        {
-            JPanel messagePanel = new JPanel(new BorderLayout());
-            messagePanel.add(componentWithBorder(new JLabel("Header line:"), new EmptyBorder(2, 5, 2, 5)), BorderLayout.WEST);
-            headerLineEditorB.bindValue(this, "headerLineB");
-            messagePanel.add(headerLineEditorB);
-            generatorB.add(componentWithBorder(messagePanel, new EmptyBorder(2, 2, 2, 2)));
-        }
-        
-        {
-            JPanel messagePanel = new JPanel(new BorderLayout());
-            messagePanel.add(componentWithBorder(new JLabel("Body text:"), new EmptyBorder(2, 5, 2, 5)), BorderLayout.WEST);
-            bodyTextEditorB.bindValue(this, "bodyTextB");
-            messagePanel.add(bodyTextEditorB);
-            generatorB.add(componentWithBorder(messagePanel, new EmptyBorder(2, 2, 2, 2)));
-        }
+        generatorB.add(createTextLineEditor(headerLineEditorB, "Header line:", this, "headerLineB"));
+        generatorB.add(createTextLineEditor(bodyTextEditorB,   "Body text:",   this, "bodyTextB"));
 
         BorderListPanelGenerator tableBGenerator = new BorderListPanelGenerator(BorderLayout.NORTH);
         tableBGenerator.add(tableB.getTableHeader());
         tableBGenerator.add(tableB);
         generatorB.add(componentWithBorder(componentWithBorder(tableBGenerator.extractPanel(), new LineBorder(Color.LIGHT_GRAY)), new EmptyBorder(2, 2, 2, 2)));
         
-        JButton returnToLibraryButton = new JButton("Return to library");
-        returnToLibraryButton.addActionListener(new ActionListener()
-        {
-            @Override
-            public void actionPerformed(ActionEvent e)
-            {
-                if (currentCassette != null)
-                {
-                    currentCassette.getSide(Side.A).setPrintedText(headerLineA, bodyTextA);
-                    currentCassette.getSide(Side.B).setPrintedText(headerLineB, bodyTextB);
-                }
-                
-                currentCassette = null;
-                
-                for (Listener listener : CassetteEditorWidget.this.listeners)
-                    listener.onLeave();
-            }
-        });
-        
-        JPanel bottomPanel = new JPanel(new GridLayout(1, 2));
-        bottomPanel.add(returnToLibraryButton);
+        TitledBorder painterBorder = new TitledBorder("Cassette");
+        painterBorder.setTitleFont(painterBorder.getTitleFont().deriveFont(14.f).deriveFont(Font.BOLD));
         
         TitledBorder sideABorder = new TitledBorder("Side A");
-        sideABorder.setTitleFont(sideABorder.getTitleFont().deriveFont(14.f).deriveFont(Font.BOLD));
+        sideABorder.setTitleFont(painterBorder.getTitleFont());
         
         TitledBorder sideBBorder = new TitledBorder("Side B");
         sideBBorder.setTitleFont(sideABorder.getTitleFont());
         
         BorderListPanelGenerator generator = new BorderListPanelGenerator(BorderLayout.NORTH);
+        generator.add(componentWithBorder(componentWithBorder(painterPanel, painterBorder), new EmptyBorder(15, 15, 15, 15)));
         generator.add(componentWithBorder(componentWithBorder(generatorA.extractPanel(), sideABorder), new EmptyBorder(15, 15, 15, 15)));
         generator.add(componentWithBorder(componentWithBorder(generatorB.extractPanel(), sideBBorder), new EmptyBorder(15, 15, 15, 15)));
-        
-        this.add(new JScrollPane(generator.extractPanel()));
-        this.add(bottomPanel, BorderLayout.SOUTH);
-        
+
         MouseListener tableMouseListener = new MouseListener()
         {
             @Override
@@ -261,11 +267,147 @@ public class CassetteEditorWidget extends JPanel
         
         tableA.addMouseListener(tableMouseListener);
         tableB.addMouseListener(tableMouseListener);
+        
+        JButton returnToLibraryButton = new JButton("Return to library");
+        returnToLibraryButton.addActionListener(new ActionListener()
+        {
+            @Override
+            public void actionPerformed(ActionEvent e)
+            {
+                if (currentCassette != null)
+                    updateCassette();
+                
+                currentCassette = null;
+                
+                for (Listener listener : CassetteEditorWidget.this.listeners)
+                    listener.onLeave();
+            }
+        });
+        
+        JPanel bottomPanel = new JPanel(new GridLayout(1, 2));
+        bottomPanel.add(returnToLibraryButton);
+        
+        this.add(new JScrollPane(generator.extractPanel()));
+        this.add(bottomPanel, BorderLayout.SOUTH);
+    }
+
+    protected void updateCassette()
+    {
+        CassettePainterDataModel cassettePainterModel = this.currentCassette.getCassettePainter().getDataModel();
+        
+        cassettePainterModel.setCaseColor (this.caseColor);
+        cassettePainterModel.setLabelColor(this.labelColor);
+        cassettePainterModel.setTextColor (this.textColor);
+        cassettePainterModel.setSpoolColor(this.spoolColor);
+        
+        this.currentCassette.getSide(Side.A).setPrintedText(this.headerLineA, this.bodyTextA);
+        this.currentCassette.getSide(Side.B).setPrintedText(this.headerLineB, this.bodyTextB);
+        
+        this.currentCassette.getCassettePainter().invalidateCache();
+        this.cassettePreviewPanel.repaint();
+    }
+
+    private Component createColorEditor(String label, Object o, String fieldName)
+    {
+        JPanel panel = new JPanel()
+        {
+            public void paint(Graphics g)
+            {
+                try
+                {
+                    g.setColor((Color) o.getClass().getField(fieldName).get(o));
+                    g.fillRect(0, 0, this.getWidth(), this.getHeight());
+                }
+                catch (IllegalArgumentException | IllegalAccessException
+                        | NoSuchFieldException | SecurityException e1)
+                {
+                    ErrorMessage.showErrorMessage(e1);
+                }
+            }
+        };
+
+        panel.addMouseListener(new MouseListener()
+        {
+            @Override
+            public void mouseReleased(MouseEvent e)
+            {
+                try
+                {
+                    Field colorField = o.getClass().getField(fieldName);
+                    
+                    Color initialColor = (Color) colorField.get(o);
+                    
+                    Color newColor = JColorChooser.showDialog(CassetteEditorWidget.this.getParent(), "Select color", initialColor);
+                    
+                    colorField.set(o, newColor);
+                    
+                    panel.repaint();
+                    
+                    updateCassette();
+                }
+                catch (IllegalArgumentException | IllegalAccessException
+                        | NoSuchFieldException | SecurityException e1)
+                {
+                    ErrorMessage.showErrorMessage(e1);
+                }
+            }
+            
+            @Override
+            public void mousePressed(MouseEvent e)
+            {
+            }
+            
+            @Override
+            public void mouseExited(MouseEvent e)
+            {
+            }
+            
+            @Override
+            public void mouseEntered(MouseEvent e)
+            {
+            }
+            
+            @Override
+            public void mouseClicked(MouseEvent e)
+            {
+            }
+        });
+        
+        panel.setPreferredSize(new Dimension(50, 1));
+        
+        BorderListPanelGenerator colorPanel = new BorderListPanelGenerator(BorderLayout.WEST);
+        colorPanel.add(componentWithBorder(new JLabel(label), new EmptyBorder(2, 5, 2, 5)));
+        colorPanel.add(componentWithBorder(panel, new EtchedBorder()));
+        return componentWithBorder(colorPanel.extractPanel(), new EmptyBorder(2, 2, 2, 2));
+    }
+
+    static private Component createTextLineEditor(TextLineEditor lineEditor, String label, Object object, String fieldName)
+    {
+        JPanel messagePanel = new JPanel(new BorderLayout());
+        messagePanel.add(componentWithBorder(new JLabel(label), new EmptyBorder(2, 5, 2, 5)), BorderLayout.WEST);
+        lineEditor.bindValue(object, fieldName);
+        messagePanel.add(lineEditor);
+        return componentWithBorder(messagePanel, new EmptyBorder(2, 2, 2, 2));
+    }
+
+    static protected JComponent componentWithBorder(JComponent component, Border border)
+    {
+        JPanel panel = new JPanel(new BorderLayout());
+        panel.setBorder(border);
+        panel.add(component);
+        return panel;
     }
 
     public void setCassete(Cassette cassette)
     {
         this.currentCassette = cassette;
+        
+        CassettePainterDataModel cassettePainterModel = this.currentCassette.getCassettePainter().getDataModel();
+        
+        this.caseColor = cassettePainterModel.getCaseColor();
+        this.labelColor = cassettePainterModel.getLabelColor();
+        this.textColor = cassettePainterModel.getTextColor();
+        this.spoolColor = cassettePainterModel.getSpoolColor();
         
         this.headerLineA = cassette.getSide(Side.A).getHeaderLine();
         this.headerLineB = cassette.getSide(Side.B).getHeaderLine();

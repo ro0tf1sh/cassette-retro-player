@@ -19,6 +19,11 @@ public class CassettePainterDataModel
     private Font font1 = new Font("Segoe Print", Font.BOLD, 20);
     private Font font2 = new Font("Segoe Print", Font.PLAIN, 18);
 
+    private Color caseColor = new Color(0xfdfd96);
+    private Color spoolColor = Color.LIGHT_GRAY;
+    private Color labelColor = Color.yellow;
+    private Color textColor = Color.black;
+    
     final private Side side;
     
     public String headerLine, bodyText;
@@ -32,36 +37,66 @@ public class CassettePainterDataModel
     
     public Color getLateralColor()
     {
-        return this.getCaseColor().darker();
+        return this.caseColor.darker();
     }
 
     public Color getCaseColor()
     {
-        return new Color(0xafeeee);
+        return this.caseColor;
+    }
+
+    public void setCaseColor(Color color)
+    {
+        this.caseColor = color;
     }
 
     public Color getTrapezoidColor()
     {
-        return getCaseColor().darker();
+        return this.caseColor.darker();
     }
 
     public Color getSpoolColor()
     {
-        return Color.LIGHT_GRAY;
+        return this.spoolColor;
+    }
+
+    public void setSpoolColor(Color color)
+    {
+        this.spoolColor = color;
+    }
+
+    public Color getLabelColor()
+    {
+        return this.labelColor;
+    }
+
+    public void setLabelColor(Color color)
+    {
+        this.labelColor = color;
+    }
+
+    public Color getTextColor()
+    {
+        return this.textColor;
+    }
+
+    public void setTextColor(Color color)
+    {
+        this.textColor = color;
     }
 
     public void paintLabel(Graphics2D g2, AffineTransform tx2, double w, double h)
     {
-        g2.setColor(Color.blue);
+        g2.setColor(this.labelColor);
         g2.fill(tx2.createTransformedShape(new RoundRectangle2D.Double(0, 0, w, h, 32, 32)));
         
-        g2.setColor(Color.blue.darker().darker());
+        g2.setColor(this.labelColor.darker().darker());
         g2.fill(tx2.createTransformedShape(new RoundRectangle2D.Double(5, 5, w - 10, h - 10, 32, 32)));
 
-        g2.setColor(Color.blue);
+        g2.setColor(this.labelColor);
         g2.fill(tx2.createTransformedShape(new Rectangle2D.Double(0, 20, w, 80)));
         
-        g2.setColor(Color.white);
+        g2.setColor(this.textColor);
         
         int lateralDecentering = 8;
         

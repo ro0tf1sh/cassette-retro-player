@@ -8,6 +8,8 @@ import java.awt.event.ActionListener;
 import java.awt.image.BufferedImage;
 import java.io.IOException;
 import java.util.ArrayList;
+import java.util.Map;
+import java.util.TreeMap;
 
 import javax.imageio.ImageIO;
 import javax.sound.sampled.AudioSystem;
@@ -29,6 +31,8 @@ public class CassettePlayerButtonWidget extends JPanel
         public void onReverseClicked();
 
         public void onEjectClicked();
+
+        public void onPauseClicked();
     }
     
     final private ArrayList<Listener> listeners = new ArrayList<Listener>();
@@ -40,6 +44,10 @@ public class CassettePlayerButtonWidget extends JPanel
 
     final private JToggleButton invisibleStopButton = new JToggleButton();
 
+    final private TreeMap<Status,JToggleButton> toggleButtons = new TreeMap<>();
+    
+    final private JToggleButton pauseButton;
+    
     private Clip clip = null;
     {
         try
@@ -68,14 +76,14 @@ public class CassettePlayerButtonWidget extends JPanel
         ejectButton.setToolTipText("EJECT - Go to library");
         ejectButton.setFocusable(false);
         this.add(ejectButton);
-        buttonGroup.add(ejectButton);
-        
+
         for (CassettePlayerDataModel.Status status : CassettePlayerDataModel.Status.values())
         {
             BufferedImage icon = ImageIO.read(Main.class.getResourceAsStream("buttons/" + status.name().toLowerCase() + ".png"));
             JToggleButton button = new JToggleButton(new ImageIcon(icon.getScaledInstance(32, 32, Image.SCALE_SMOOTH)));
             button.setToolTipText(status.name());
             button.setFocusable(false);
+            this.toggleButtons.put(status, button);
             this.add(button);
             buttonGroup.add(button);
             
@@ -92,6 +100,24 @@ public class CassettePlayerButtonWidget extends JPanel
             });
         }
 
+        BufferedImage pauseIcon = ImageIO.read(Main.class.getResourceAsStream("buttons/pause.png"));
+        this.pauseButton = new JToggleButton(new ImageIcon(pauseIcon.getScaledInstance(32, 32, Image.SCALE_SMOOTH)));
+        pauseButton.setToolTipText("PAUSE");
+        pauseButton.setFocusable(false);
+        this.add(pauseButton);
+        
+        pauseButton.addActionListener(new ActionListener()
+        {
+            @Override
+            public void actionPerformed(ActionEvent e)
+            {
+                playClick();
+
+                for (Listener listener : listeners)
+                    listener.onPauseClicked();
+            }
+        });
+        
         BufferedImage reverseIcon = ImageIO.read(Main.class.getResourceAsStream("buttons/reverse.png"));
         JToggleButton reverseButton = new JToggleButton(new ImageIcon(reverseIcon.getScaledInstance(32, 32, Image.SCALE_SMOOTH)));
         reverseButton.setToolTipText("REVERSE");
@@ -124,14 +150,30 @@ public class CassettePlayerButtonWidget extends JPanel
         });
     }
 
+    public JToggleButton getPressedButton()
+    {
+        for (Map.Entry<Status,JToggleButton> entry : this.toggleButtons.entrySet())
+        {
+            if (entry.getValue().isSelected())
+                return entry.getValue();
+        }
+        
+        return null;
+    }
+
     public void playClick()
     {
-        if (clip != null)
-            clip.start();
+        if (this.clip != null)
+            this.clip.start();
     }
     
     public void popAllButtons()
     {
         this.invisibleStopButton.doClick();
+    }
+
+    public boolean isPaused()
+    {
+        return this.pauseButton.isSelected();
     }
 }

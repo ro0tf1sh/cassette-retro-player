@@ -13,6 +13,7 @@ import java.util.Collection;
 import javax.swing.JFrame;
 import javax.swing.JMenuItem;
 import javax.swing.JPopupMenu;
+import javax.swing.JToggleButton;
 import javax.swing.SwingUtilities;
 import javax.swing.Timer;
 import javax.swing.UIManager;
@@ -226,22 +227,25 @@ public class Main
             {
                 try
                 {
-                    Cassette currentCassette = libraryDataModel.getCurrentCassette();
-                    
-                    currentCassette.debug();
-                    
-                    cassetteDataModel.setStatus(status);
-                    
-                    if (status == CassettePlayerDataModel.Status.PLAY)
-                        currentCassette.play();
-                    else
-                        currentCassette.stop();
-                    
-                    if (status == CassettePlayerDataModel.Status.RWND || status == CassettePlayerDataModel.Status.FFWD)
-                        rewinder.start();
-                    else
-                        rewinder.stop();
-                    
+                    if (!main.playerButtonWidget.isPaused())
+                    {
+                        Cassette currentCassette = libraryDataModel.getCurrentCassette();
+                        
+                        currentCassette.debug();
+                        
+                        cassetteDataModel.setStatus(status);
+                        
+                        if (status == CassettePlayerDataModel.Status.PLAY)
+                            currentCassette.play();
+                        else
+                            currentCassette.stop();
+                        
+                        if (status == CassettePlayerDataModel.Status.RWND || status == CassettePlayerDataModel.Status.FFWD)
+                            rewinder.start();
+                        else
+                            rewinder.stop();
+                    }
+
                     if (status == CassettePlayerDataModel.Status.STOP)
                     {
                         SwingUtilities.invokeLater(new Runnable()
@@ -261,9 +265,39 @@ public class Main
             }
 
             @Override
+            public void onPauseClicked()
+            {
+                try
+                {
+                    Cassette currentCassette = libraryDataModel.getCurrentCassette();
+                    
+                    if (cassetteDataModel.getStatus() == Status.STOP)
+                    {
+                        JToggleButton button = main.playerButtonWidget.getPressedButton();
+                        
+                        main.playerButtonWidget.popAllButtons();
+                        
+                        if (button != null)
+                            button.doClick();
+                    }
+                    else
+                    {
+                        cassetteDataModel.setStatus(Status.STOP);
+                        
+                        currentCassette.stop();
+                        
+                        rewinder.stop();
+                    }
+                }
+                catch (IOException | InterruptedException e1)
+                {
+                    ErrorMessage.showErrorMessage(e1);
+                }
+            }
+            
+            @Override
             public void onEjectClicked()
             {
-
                 try
                 {
                     Cassette currentCassette = libraryDataModel.getCurrentCassette();
@@ -271,6 +305,8 @@ public class Main
                     cassetteDataModel.setStatus(Status.STOP);
                     
                     currentCassette.stop();
+                    
+                    rewinder.stop();
                     
                     SwingUtilities.invokeLater(new Runnable()
                     {
@@ -302,6 +338,8 @@ public class Main
                     
                     currentCassette.stop();
                     
+                    rewinder.stop();
+                    
                     currentCassette.reverse();
                     
                     main.playerWidget.setCassete(currentCassette);
@@ -311,6 +349,7 @@ public class Main
                     ErrorMessage.showErrorMessage(e1);
                 }
             }
+
         });
         
         main.editorWidget.addListener(new CassetteEditorWidget.Listener()
@@ -324,7 +363,7 @@ public class Main
         
         main.selectPanel(CardPanels.LIBRARY);
         
-        JFrame frame = new JFrame("Walkman Cassette Player");
+        JFrame frame = new JFrame("Cassette Retro Player");
         frame.setIconImage(CassettePainter.CASSETTE_IMAGE);
         frame.setSize(new Dimension(800, 600));
         frame.setDefaultCloseOperation(JFrame.EXIT_ON_CLOSE);

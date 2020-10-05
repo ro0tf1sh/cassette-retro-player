@@ -3,11 +3,11 @@ package iamd.cassetteplayer;
 public class CassettePlayerDataModel
 {
     enum Status
-    { 
+    {
+        STOP,
         RWND, 
         PLAY, 
-        FFWD,
-        STOP;
+        FFWD;
     }
     
     private Status status;

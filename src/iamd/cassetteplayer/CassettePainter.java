@@ -297,7 +297,6 @@ public class CassettePainter
             area3.subtract(new Area(CENTER_RECT_CLIP));
             g2.setClip(tx2.createTransformedShape(area3));
 
-
             g2.drawImage(bufferedImage, 0, 0, null);
             
             g2.setClip(null);
@@ -315,7 +314,10 @@ public class CassettePainter
                     g2.draw(tx2.createTransformedShape(SPOOL_CIRCLE));
                 }
             }
-            
+
+            for (Shape trapozoidHole : TRAPEZOID_HOLES)
+                g2.draw(tx2.createTransformedShape(trapozoidHole));
+
             g2.draw(tx2.createTransformedShape(CENTER_RECT_CLIP));
             g2.draw(tx2.createTransformedShape(CASSETTE_OUTLINE));
             

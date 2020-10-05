@@ -6,13 +6,18 @@ import java.awt.Font;
 import java.awt.GridLayout;
 import java.awt.event.ActionEvent;
 import java.awt.event.ActionListener;
+import java.awt.event.MouseEvent;
+import java.awt.event.MouseListener;
+import java.io.IOException;
 import java.util.ArrayList;
 import java.util.Arrays;
 
 import javax.swing.JButton;
 import javax.swing.JComponent;
 import javax.swing.JLabel;
+import javax.swing.JMenuItem;
 import javax.swing.JPanel;
+import javax.swing.JPopupMenu;
 import javax.swing.JScrollPane;
 import javax.swing.JTable;
 import javax.swing.border.Border;
@@ -23,6 +28,7 @@ import javax.swing.table.DefaultTableModel;
 
 import iamd.cassetteplayer.Cassette.Side;
 import iamd.ui.BorderListPanelGenerator;
+import iamd.ui.ErrorMessage;
 import iamd.ui.TextLineEditor;
 
 @SuppressWarnings("serial")
@@ -186,6 +192,75 @@ public class CassetteEditorWidget extends JPanel
         
         this.add(new JScrollPane(generator.extractPanel()));
         this.add(bottomPanel, BorderLayout.SOUTH);
+        
+        MouseListener tableMouseListener = new MouseListener()
+        {
+            @Override
+            public void mouseReleased(MouseEvent e)
+            {
+                JTable table = ((JTable) e.getSource());
+                
+                int row = table.rowAtPoint(e.getPoint());
+                
+                if (row != -1)
+                {
+                    table.setRowSelectionInterval(row, row);
+                    
+                    CassetteTrackObject track = (CassetteTrackObject) table.getModel().getValueAt(row, 0);
+                    
+                    if (e.isPopupTrigger())
+                    {
+                        JPopupMenu menu = new JPopupMenu();
+                        
+                        JMenuItem openFileLocationMenuItem = new JMenuItem("Open file location...");
+                        
+                        openFileLocationMenuItem.addActionListener(new ActionListener()
+                        {
+                            @Override
+                            public void actionPerformed(ActionEvent e)
+                            {
+                                try
+                                {
+                                    System.out.println("EXPLORE \"" + track.file.file + "\""); //$NON-NLS-1$ //$NON-NLS-2$
+                                    
+                                    Runtime.getRuntime().exec("explorer.exe /select,\"" + track.file.file + "\""); //$NON-NLS-1$ //$NON-NLS-2$
+                                }
+                                catch(IOException e1)
+                                {
+                                    ErrorMessage.showErrorMessage(e1);
+                                }
+                            }
+                        });
+                        
+                        menu.add(openFileLocationMenuItem);
+                        menu.show(e.getComponent(), e.getX(), e.getY());
+                    }
+                }
+            }
+            
+            @Override
+            public void mousePressed(MouseEvent e)
+            {
+            }
+            
+            @Override
+            public void mouseExited(MouseEvent e)
+            {
+            }
+            
+            @Override
+            public void mouseEntered(MouseEvent e)
+            {
+            }
+            
+            @Override
+            public void mouseClicked(MouseEvent e)
+            {
+            }
+        };
+        
+        tableA.addMouseListener(tableMouseListener);
+        tableB.addMouseListener(tableMouseListener);
     }
 
     public void setCassete(Cassette cassette)
@@ -211,7 +286,7 @@ public class CassetteEditorWidget extends JPanel
         for (MP3FilePlayer file : Arrays.asList(cassette.getSide(Side.A).getAllAudioPlayers()))
         {
             if (file.file == null)
-                return;
+                break;
             
             this.tableModelA.addRow(
                     new Object[] { new CassetteTrackObject(file), file.artist, file.album, file.getTrackLengthAsString() });
@@ -220,7 +295,7 @@ public class CassetteEditorWidget extends JPanel
         for (MP3FilePlayer file : Arrays.asList(cassette.getSide(Side.B).getAllAudioPlayers()))
         {
             if (file.file == null)
-                return;
+                break;
             
             this.tableModelB.addRow(
                     new Object[] { new CassetteTrackObject(file), file.artist, file.album, file.getTrackLengthAsString() });

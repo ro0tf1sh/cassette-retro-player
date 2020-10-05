@@ -90,7 +90,8 @@ public class CassettePainterDataModel
             
             for (String line : messages)
             {
-                g2.drawString(line, - fm.stringWidth(line) / 2, 20 * i);
+                if (line != null)
+                    g2.drawString(line, - fm.stringWidth(line) / 2, 20 * i);
                 
                 i ++;
             }
@@ -110,8 +111,9 @@ public class CassettePainterDataModel
                 FontMetrics fm = g2.getFontMetrics(font1);
                 
                 String printLine = trimStringWidth(maxStringWidth, 1, fm, this.headerLine).get(0);
-
-                g2.drawString(printLine, (int) - fm.stringWidth(printLine) / 2, 40);
+                
+                if (printLine != null)
+                    g2.drawString(printLine, (int) - fm.stringWidth(printLine) / 2, 40);
             }
             
             if (this.bodyText != null)

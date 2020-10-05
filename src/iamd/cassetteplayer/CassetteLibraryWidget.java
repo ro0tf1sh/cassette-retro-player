@@ -17,6 +17,7 @@ import java.awt.geom.Area;
 import java.awt.geom.Rectangle2D;
 import java.awt.geom.RoundRectangle2D;
 
+import iamd.cassetteplayer.Cassette.Side;
 import iamd.ui.GraphicsPanel;
 import iamd.ui.ScopedAffineTransform;
 
@@ -172,6 +173,14 @@ public class CassetteLibraryWidget extends GraphicsPanel
                         if (outline.contains(this.currentMouseLocation))
                         {
                             this.hoverCassette = i;
+                            
+                            String sideAHeaderLine = cassettes[i].getSide(Side.A).getHeaderLine();
+                            String sideBHeaderLine = cassettes[i].getSide(Side.B).getHeaderLine();
+
+                            if (sideAHeaderLine.equals(sideBHeaderLine))
+                                this.setToolTipText(sideAHeaderLine);
+                            else
+                                this.setToolTipText("A:" + sideAHeaderLine + " - B: " + sideBHeaderLine);
                             
                             currentCassetteOutline = outline;
                         }

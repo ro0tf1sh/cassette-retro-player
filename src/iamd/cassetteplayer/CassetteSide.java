@@ -1,0 +1,274 @@
+package iamd.cassetteplayer;
+
+import java.io.IOException;
+import java.util.ArrayList;
+
+import iamd.cassetteplayer.Cassette.Side;
+import iamd.ui.ErrorMessage;
+import javazoom.jl.decoder.JavaLayerException;
+
+class CassetteSide
+{
+    final private ArrayList<MP3FilePlayer> audioPlayers;
+    
+    final private CassettePainter cassettePainter;
+    
+    private int currentAudioPlayer = 0;
+    
+    public CassetteSide(Side side, ArrayList<MP3FilePlayer> audioPlayers)
+    {
+        this.audioPlayers = audioPlayers;
+        
+        CassettePainterDataModel painterDataModel = new CassettePainterDataModel(side);
+        
+        this.cassettePainter = new CassettePainter(painterDataModel);
+    }
+    
+    public void initialize()
+    {
+        MP3FilePlayer.Listener audioPlayerListener = new MP3FilePlayer.Listener()
+        {
+            @Override
+            public void onStop()
+            {
+                try
+                {
+                    if (CassetteSide.this.currentAudioPlayer < audioPlayers.size() - 1)
+                    {
+                        CassetteSide.this.currentAudioPlayer ++;
+                        
+                        CassetteSide.this.play();
+                    }
+                }
+                catch(IOException | JavaLayerException e)
+                {
+                    ErrorMessage.showErrorMessage(e);
+                }
+            }
+        };
+        
+        for (int i = 0; i < audioPlayers.size() - 1; i ++)
+            this.audioPlayers.get(i).addListener(audioPlayerListener);
+        
+        this.autoWritePrintedText();
+    }
+    
+    public void autoWritePrintedText()
+    {
+        setPrintedText(null, null);
+
+        if (!this.audioPlayers.isEmpty())
+        {
+            String commonArtist = this.audioPlayers.get(0).artist;
+            String commonAlbum = this.audioPlayers.get(0).album;
+            
+            String bodyText = null;
+            
+            for (MP3FilePlayer audioPlayer : this.audioPlayers)
+            {
+                if (audioPlayer.artist != null && commonArtist != null && !audioPlayer.artist.equals(commonArtist))
+                    commonArtist = null;
+
+                if (audioPlayer.album != null && commonAlbum != null && !audioPlayer.album.equals(commonAlbum))
+                    commonAlbum = null;
+                
+                if (audioPlayer.title != null)
+                {
+                    if (bodyText == null)
+                        bodyText = audioPlayer.title;
+                    else
+                        bodyText += " - " + audioPlayer.title;
+                }
+            }
+            
+            String headerLine;
+            
+            if (commonArtist != null && commonAlbum != null)
+                headerLine = commonArtist + " - " + commonAlbum;
+            else if (commonArtist != null)
+                headerLine = commonArtist;
+            else
+                headerLine = "Various Artists";
+            
+            CassettePainterDataModel painterDataModel = this.cassettePainter.getDataModel();
+            
+            painterDataModel.qualityBitRate = this.audioPlayers.get(0).bitrate;
+            painterDataModel.qualityStereo = this.audioPlayers.get(0).channels;
+            painterDataModel.headerLine = headerLine;
+            painterDataModel.bodyText = bodyText;
+        }
+    }
+
+    public String getHeaderLine()
+    {
+        return this.cassettePainter.getDataModel().headerLine;
+    }
+    
+    public String getBodyText()
+    {
+        return this.cassettePainter.getDataModel().bodyText;
+    }
+    
+    public void setPrintedText(String headerLine, String bodyText)
+    {
+        CassettePainterDataModel painterDataModel = this.cassettePainter.getDataModel();
+        
+        painterDataModel.headerLine = headerLine;
+        painterDataModel.bodyText = bodyText;
+    }
+    
+    public CassettePainter getCassettePainter()
+    {
+        return this.cassettePainter;
+    }
+
+    public MP3FilePlayer[] getAllAudioPlayers()
+    {
+        return this.audioPlayers.toArray(new MP3FilePlayer[0]);
+    }
+    
+    private MP3FilePlayer getAudioPlayer()
+    {
+        if (this.currentAudioPlayer == this.audioPlayers.size())
+            return null;
+        
+        return this.audioPlayers.get(this.currentAudioPlayer);
+    }
+
+    public double getProgress()
+    {
+        return 1. * this.getCurrentFrame() / this.getTotalFrameCount();
+    }
+
+    public boolean ffwd() throws JavaLayerException, IOException, InterruptedException
+    {
+        MP3FilePlayer audioPlayer = this.getAudioPlayer();
+        
+        if (audioPlayer == null)
+            return false;
+        
+        if (!audioPlayer.ffwd())
+        {
+            if (this.currentAudioPlayer < this.audioPlayers.size() - 1)
+            {
+                this.currentAudioPlayer ++;
+                
+                return this.ffwd();
+            }
+            
+            return false;
+        }
+        
+        return true;
+    }
+
+    public boolean rwnd() throws IOException, InterruptedException
+    {
+        MP3FilePlayer audioPlayer = this.getAudioPlayer();
+        
+        if (audioPlayer == null)
+            return false;
+        
+        if (!audioPlayer.rwnd())
+        {
+            if (this.currentAudioPlayer > 0)
+            {
+                this.currentAudioPlayer --;
+                return this.rwnd();
+            }
+            
+            return false;
+        }
+        
+        return true;
+    }
+
+    public boolean play() throws IOException, JavaLayerException
+    {
+        MP3FilePlayer audioPlayer = this.getAudioPlayer();
+        
+        if (audioPlayer == null)
+            return false;
+        
+        if (!audioPlayer.play())
+        {
+            if (this.currentAudioPlayer < this.audioPlayers.size() - 1)
+            {
+                this.currentAudioPlayer ++;
+                
+                return this.play();
+            }
+            
+            return false;
+        }
+        
+        return true;
+    }
+
+    public void stop() throws IOException, InterruptedException
+    {
+        MP3FilePlayer audioPlayer = this.getAudioPlayer();
+        
+        if (audioPlayer == null)
+            return;
+        
+        audioPlayer.stop();
+    }
+
+
+    public void debug()
+    {
+        MP3FilePlayer audioPlayer = this.getAudioPlayer();
+        
+        if (audioPlayer == null)
+            return;
+        
+        audioPlayer.debug();
+    }
+
+    public int getTotalFrameCount()
+    {
+        int allPreviousFrameCounts = 0;
+        
+        for (MP3FilePlayer audioPlayer : this.audioPlayers)
+            allPreviousFrameCounts += audioPlayer.getTotalFrameCount();
+        
+        return allPreviousFrameCounts;
+    }
+
+    public int getCurrentFrame()
+    {
+        int allPreviousFrameCounts = 0;
+        
+        for (int i = 0; i < this.currentAudioPlayer; i ++)
+            allPreviousFrameCounts += this.audioPlayers.get(i).getTotalFrameCount();
+            
+        MP3FilePlayer audioPlayer = this.getAudioPlayer();
+        
+        if (audioPlayer != null)
+            allPreviousFrameCounts += audioPlayer.getCurrentFrame();
+        
+        return allPreviousFrameCounts;
+    }
+
+    public void setCurrentFrame(int frame) throws IOException, InterruptedException
+    {
+        this.currentAudioPlayer = 0;
+        
+        for (MP3FilePlayer audioPlayer : this.audioPlayers)
+        {
+            if (frame > audioPlayer.getTotalFrameCount())
+            {
+                audioPlayer.setCurrentFrame(audioPlayer.getTotalFrameCount());
+                
+                this.currentAudioPlayer ++;
+            }
+            else if (frame > 0)
+                audioPlayer.setCurrentFrame(frame);
+            else
+                audioPlayer.setCurrentFrame(0);
+            
+            frame -= audioPlayer.getTotalFrameCount();
+        }
+    }
+}

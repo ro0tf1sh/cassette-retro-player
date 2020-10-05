@@ -1,0 +1,313 @@
+package iamd.cassetteplayer;
+
+import java.io.ByteArrayInputStream;
+import java.io.ByteArrayOutputStream;
+import java.io.File;
+import java.io.FileInputStream;
+import java.io.FileNotFoundException;
+import java.io.IOException;
+import java.io.InputStream;
+import java.util.ArrayList;
+
+import javax.swing.SwingUtilities;
+
+import org.jaudiotagger.audio.AudioFile;
+import org.jaudiotagger.audio.AudioFileIO;
+import org.jaudiotagger.audio.AudioHeader;
+import org.jaudiotagger.audio.exceptions.CannotReadException;
+import org.jaudiotagger.audio.exceptions.InvalidAudioFrameException;
+import org.jaudiotagger.audio.exceptions.ReadOnlyFileException;
+import org.jaudiotagger.tag.FieldKey;
+import org.jaudiotagger.tag.Tag;
+import org.jaudiotagger.tag.TagException;
+
+import iamd.ui.ErrorMessage;
+import javazoom.jl.decoder.JavaLayerException;
+
+public class MP3FilePlayer
+{
+    public interface Listener
+    {
+        public void onStop();
+    }
+    
+    final private ArrayList<Listener> listeners = new ArrayList<Listener>();
+
+    public void addListener(Listener listener)
+    {
+        this.listeners.add(listener);
+    }
+    
+    final public File file;
+    final public String artist, album, title;
+    final public double frameTime;
+    final public String bitrate;
+    final public String channels;
+
+    private byte[] mediaContent = null;
+    private AudioPlayer player = null;
+    private int currentFrame = 0;
+    private int frameCount;
+    
+    private Thread thread;
+
+    public static MP3FilePlayer createFromFile(File path) throws FileNotFoundException, IOException, JavaLayerException, CannotReadException, TagException, ReadOnlyFileException, InvalidAudioFrameException
+    {
+        try (FileInputStream fis = new FileInputStream(path))
+        {
+            return new MP3FilePlayer(path, fis, -1);
+        }
+    }
+    
+    public MP3FilePlayer(File file, InputStream fis, double frameTime) throws IOException, JavaLayerException, CannotReadException, TagException, ReadOnlyFileException, InvalidAudioFrameException
+    {
+        if (file != null)
+        {
+            AudioFile f = AudioFileIO.read(file);
+            Tag tag = f.getTag();
+            this.file = file;
+            this.artist = tag.getFirst(FieldKey.ARTIST);
+            this.album = tag.getFirst(FieldKey.ALBUM);
+            this.title = tag.getFirst(FieldKey.TITLE);
+            
+            if (frameTime > 0)
+            {
+                this.frameTime = frameTime;
+                this.bitrate = null;
+                this.channels = null;
+            }
+            else
+            {
+                AudioHeader ah = f.getAudioHeader();
+                
+                String bitrate;
+                try
+                {
+                    bitrate = Integer.parseInt(ah.getBitRate()) + " Kbps";
+                }
+                catch(NumberFormatException e)
+                {
+                    bitrate = ah.getBitRate();
+                }
+
+                this.bitrate = bitrate;
+                this.channels = ah.getChannels();
+                this.frameTime = ah.getPreciseTrackLength() / ah.getNoOfSamples();
+            }
+        }
+        else
+        {
+            this.file = null;
+            this.artist = this.album = this.title = null;
+            this.frameTime = frameTime;
+            this.bitrate = null;
+            this.channels = null;
+        }
+            
+        byte[] buffer = new byte[1024 * 1024];
+        
+        try (ByteArrayOutputStream baos = new ByteArrayOutputStream())
+        {
+            int read = 0;
+            
+            while ((read = fis.read(buffer)) != -1)
+                baos.write(buffer, 0, read);
+            
+            this.mediaContent = baos.toByteArray();
+        }
+        
+        try (ByteArrayInputStream bais = new ByteArrayInputStream(this.mediaContent))
+        {
+            AudioPlayer audioPlayer = new AudioPlayer(bais);
+            
+            while (audioPlayer.skipFrame()) { /* Skip frames until the end */ }
+            
+            this.frameCount = audioPlayer.getCurrentFrame();
+        }
+    }
+
+    public boolean play() throws IOException, JavaLayerException
+    {
+        if (this.currentFrame == this.frameCount)
+            return false;
+        
+        if (this.thread == null)
+        {
+            InputStream inputStream = new ByteArrayInputStream(this.mediaContent);
+
+            this.player = new AudioPlayer(inputStream);
+            
+            for (int i = 0; i < this.currentFrame; i ++)
+                this.player.skipFrame();
+                
+            this.thread = new Thread()
+            {
+                public void run()
+                {
+                    try
+                    {
+                        MP3FilePlayer.this.player.play(MP3FilePlayer.this.frameCount - MP3FilePlayer.this.currentFrame);
+                        
+                        inputStream.close();
+                        
+                        SwingUtilities.invokeLater(new Runnable()
+                        {
+                            @Override
+                            public void run()
+                            {
+                                try
+                                {
+                                    MP3FilePlayer.this.stop();
+                                }
+                                catch (IOException | InterruptedException e1)
+                                {
+                                    ErrorMessage.showErrorMessage(e1);
+                                }
+                                
+                                if (MP3FilePlayer.this.getCurrentFrame() == MP3FilePlayer.this.frameCount)
+                                {
+                                    for (Listener listener : MP3FilePlayer.this.listeners)
+                                        listener.onStop();
+                                }
+                            }
+                        });
+                    }
+                    catch (JavaLayerException | IOException e1)
+                    {
+                        SwingUtilities.invokeLater(new Runnable()
+                        {
+                            @Override
+                            public void run()
+                            {
+                                ErrorMessage.showErrorMessage(e1);
+                            }
+                        });
+                    }
+                }
+            };
+            
+            this.thread.start();
+        }
+        
+        return true;
+    }
+    
+    public void stop() throws IOException, InterruptedException
+    {
+        if (this.thread != null)
+        {
+            this.player.close();
+            
+            this.thread.join();
+
+            this.currentFrame = this.player.getCurrentFrame();
+
+            this.thread = null;
+            
+            this.player = null;
+        }
+    }
+
+    private void setTotalFrameCount(int frameCount)
+    {
+        this.frameCount = frameCount;
+    }
+    
+    public int getTotalFrameCount()
+    {
+        return this.frameCount;
+    }
+
+    public int getCurrentFrame()
+    {
+        if (this.thread != null)
+            return this.player.getCurrentFrame();
+        else
+            return this.currentFrame;
+    }
+
+    public boolean ffwd() throws JavaLayerException, IOException, InterruptedException
+    {
+        if (this.thread != null)
+            this.stop();
+            
+        if (this.currentFrame < this.frameCount)
+        {
+            this.currentFrame ++;
+            return true;
+        }
+        
+        return false;
+    }
+
+    public boolean rwnd() throws IOException, InterruptedException
+    {
+        if (this.thread != null)
+            this.stop();
+            
+        if (this.currentFrame > 0)
+        {
+            this.currentFrame --;
+            return true;
+        }
+        
+        return false;
+    }
+
+    public void setCurrentFrame(int frame) throws IOException, InterruptedException
+    {
+        if (this.thread != null)
+            this.stop();
+            
+        this.currentFrame = frame;
+    }
+    
+    public void debug()
+    {
+        System.out.println(this.getCurrentFrame() + "/" + this.getTotalFrameCount() + " " + this.artist + " " + this.album + " " + this.title);
+    }
+
+    public static MP3FilePlayer createNoise(int maxTotalFrame) throws IOException, JavaLayerException, CannotReadException, TagException, ReadOnlyFileException, InvalidAudioFrameException
+    {
+        try (InputStream is = MP3FilePlayer.class.getResourceAsStream("brownnoise.mp3"))
+        {
+            double frameTime = 0.026122448979591834;
+            
+            MP3FilePlayer mp3FilePlayer = new MP3FilePlayer(null, is, frameTime);
+    
+            if (mp3FilePlayer.getTotalFrameCount() > maxTotalFrame)
+                mp3FilePlayer.setTotalFrameCount(maxTotalFrame);
+            
+            return mp3FilePlayer;
+        }
+    }
+
+    public double getTrackLength()
+    {
+        return this.getTotalFrameCount() * this.frameTime;
+    }
+
+    public String getTrackLengthAsString()
+    {
+        return MP3FilePlayer.getTrackLengthAsString(this.getTrackLength());
+    }
+    
+    static public String getTrackLengthAsString(double trackLengthDbl)
+    {
+        int trackLength = (int) Math.round(trackLengthDbl);
+
+        int durationSec = trackLength % 60;
+        int durationMin = trackLength / 60;
+        
+        if (durationMin >= 60)
+        {
+            int durationHour = durationMin / 60;
+
+            durationMin %= durationMin;
+
+            return String.format("%d:%02d:%02d", durationHour, durationMin, durationSec);
+        }
+        else
+            return String.format("%d:%02d", durationMin, durationSec);
+    }
+}

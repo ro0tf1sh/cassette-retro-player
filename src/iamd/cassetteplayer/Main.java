@@ -1,0 +1,335 @@
+package iamd.cassetteplayer;
+
+import java.awt.Dimension;
+import java.awt.event.ActionEvent;
+import java.awt.event.ActionListener;
+import java.awt.event.MouseEvent;
+import java.io.File;
+import java.io.IOException;
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.Collection;
+
+import javax.swing.JFrame;
+import javax.swing.JMenuItem;
+import javax.swing.JPopupMenu;
+import javax.swing.SwingUtilities;
+import javax.swing.Timer;
+import javax.swing.UIManager;
+import javax.swing.UnsupportedLookAndFeelException;
+
+import org.jaudiotagger.audio.exceptions.CannotReadException;
+import org.jaudiotagger.audio.exceptions.InvalidAudioFrameException;
+import org.jaudiotagger.audio.exceptions.ReadOnlyFileException;
+import org.jaudiotagger.tag.TagException;
+
+import iamd.cassetteplayer.CassettePlayerDataModel.Status;
+import iamd.cassetteplayer.MainWindow.CardPanels;
+import iamd.ui.ErrorMessage;
+import javazoom.jl.decoder.JavaLayerException;
+import net.iharder.dnd.FileDrop;
+
+public class Main
+{
+    private static final String[] AUDIO_FORMAT_EXT = new String[] { "mp3", "aac", "ogg" };
+
+    static public void main(String[] args) throws IOException
+    {
+        try
+        {
+            UIManager.setLookAndFeel("com.sun.java.swing.plaf.windows.WindowsLookAndFeel");
+        }
+        catch (ClassNotFoundException | InstantiationException
+                | IllegalAccessException | UnsupportedLookAndFeelException e1)
+        {
+            e1.printStackTrace();
+        }
+
+        CassetteLibraryDataModel libraryDataModel = new CassetteLibraryDataModel();
+
+        CassettePlayerDataModel cassetteDataModel = new CassettePlayerDataModel();
+        
+        MainWindow main = new MainWindow(libraryDataModel, cassetteDataModel);
+
+        new FileDrop(main.libraryWidget, new FileDrop.Listener()
+        {
+            @Override
+            public void filesDropped(File[] audioFiles)
+            {
+                try
+                {
+                    cassetteDataModel.setStatus(CassettePlayerDataModel.Status.STOP);
+                    
+                    Cassette currentCassette = libraryDataModel.getCurrentCassette();
+                    
+                    if (currentCassette != null)
+                    {
+                        main.playerButtonWidget.playClick();
+                        currentCassette.stop();
+                    }
+
+                    ArrayList<File> audioFileList = new ArrayList<File>();
+                    
+                    for (File file : audioFiles)
+                        this.processDroppedFile(audioFileList, file);
+                    
+                    Cassette cassette = new Cassette(audioFileList.toArray(new File[0]));
+                    
+                    libraryDataModel.addCassette(cassette);
+                }
+                catch (IOException | InterruptedException | JavaLayerException | CannotReadException | TagException | ReadOnlyFileException | InvalidAudioFrameException e1)
+                {
+                    ErrorMessage.showErrorMessage(e1);
+                }
+            }
+            
+            final private Collection<String> AUDIO_FORMAT_EXT_LIST = Arrays.asList(AUDIO_FORMAT_EXT);
+
+            private void processDroppedFile(ArrayList<File> audioFileList, File file)
+            {
+                if (file.isDirectory())
+                {
+                    for (File subFile : file.listFiles())
+                        processDroppedFile(audioFileList, subFile);
+                }
+                else
+                {
+                    String fileName = file.toString();
+                    
+                    int indexOfExt = fileName.lastIndexOf('.');
+                    
+                    if (indexOfExt != -1)
+                    {
+                        String ext = fileName.substring(indexOfExt + 1).toLowerCase();
+                        
+                        if (this.AUDIO_FORMAT_EXT_LIST.contains(ext))
+                            audioFileList.add(file);
+                    }
+                }
+            }
+        });
+
+        libraryDataModel.addListener(new CassetteLibraryDataModel.Listener()
+        {
+            @Override
+            public void onCasseteListUpdated()
+            {
+                // Do nothing
+            }
+
+            @Override
+            public void onCasseteSelected(MouseEvent e, Cassette cassette)
+            {
+                if (e.isPopupTrigger())
+                {
+                    JPopupMenu menu = new JPopupMenu();
+                    
+                    JMenuItem editMenuItem = new JMenuItem("Edit...");
+                    JMenuItem deleteMenuItem = new JMenuItem("Delete...");
+                    
+                    menu.add(editMenuItem);
+                    
+                    editMenuItem.addActionListener(new ActionListener()
+                    {
+                        @Override
+                        public void actionPerformed(ActionEvent e)
+                        {
+                            main.editorWidget.setCassete(cassette);
+                            
+                            main.selectPanel(CardPanels.EDITOR);
+                        }
+                    });
+                    
+                    menu.add(deleteMenuItem);
+                    
+                    deleteMenuItem.addActionListener(new ActionListener()
+                    {
+                        @Override
+                        public void actionPerformed(ActionEvent e)
+                        {
+                            libraryDataModel.removeCassette(cassette);
+                        }
+                    });
+                    
+                    menu.show(e.getComponent(), e.getX(), e.getY());
+                }
+                else
+                {
+                    main.playerWidget.setCassete(cassette);
+                    
+                    main.selectPanel(CardPanels.PLAYER);
+                }
+            }
+        });
+        
+        Timer rewinder = new Timer(30, new ActionListener()
+        {
+            @Override
+            public void actionPerformed(ActionEvent e)
+            {
+                try
+                {
+                    Cassette currentCassette = libraryDataModel.getCurrentCassette();
+                    
+                    if (currentCassette == null)
+                        return;
+                    
+                    if (cassetteDataModel.getStatus() == CassettePlayerDataModel.Status.FFWD)
+                    {
+                        for (int i = 0; i < 20; i ++)
+                        {
+                            if (!currentCassette.ffwd())
+                            {
+                                if (i != 0)
+                                    main.playerButtonWidget.playClick();
+                                break;
+                            }
+                        }
+                    }
+                    else if (cassetteDataModel.getStatus() == CassettePlayerDataModel.Status.RWND)
+                    {
+                        for (int i = 0; i < 20; i ++)
+                        {
+                            if (!currentCassette.rwnd())
+                            {
+                                if (i != 0)
+                                    main.playerButtonWidget.playClick();
+                                break;
+                            }
+                        }
+                    }
+                }
+                catch (JavaLayerException | IOException | InterruptedException e1)
+                {
+                    ErrorMessage.showErrorMessage(e1);
+                }
+            }
+        });
+        
+        main.playerWidget.addListener(new CassettePlayerWidget.Listener()
+        {
+            @Override
+            public void autoStop()
+            {
+                main.playerButtonWidget.playClick();
+                
+                cassetteDataModel.setStatus(Status.STOP);
+                
+                main.playerButtonWidget.popAllButtons();
+            }
+        });
+        
+        main.playerButtonWidget.addListener(new CassettePlayerButtonWidget.Listener()
+        {
+            @Override
+            public void onButtonClicked(Status status)
+            {
+                try
+                {
+                    Cassette currentCassette = libraryDataModel.getCurrentCassette();
+                    
+                    currentCassette.debug();
+                    
+                    cassetteDataModel.setStatus(status);
+                    
+                    if (status == CassettePlayerDataModel.Status.PLAY)
+                        currentCassette.play();
+                    else
+                        currentCassette.stop();
+                    
+                    if (status == CassettePlayerDataModel.Status.RWND || status == CassettePlayerDataModel.Status.FFWD)
+                        rewinder.start();
+                    else
+                        rewinder.stop();
+                    
+                    if (status == CassettePlayerDataModel.Status.STOP)
+                    {
+                        SwingUtilities.invokeLater(new Runnable()
+                        {
+                            @Override
+                            public void run()
+                            {
+                                main.playerButtonWidget.popAllButtons();
+                            }
+                        });
+                    }
+                }
+                catch (IOException | JavaLayerException | InterruptedException e1)
+                {
+                    ErrorMessage.showErrorMessage(e1);
+                }
+            }
+
+            @Override
+            public void onEjectClicked()
+            {
+
+                try
+                {
+                    Cassette currentCassette = libraryDataModel.getCurrentCassette();
+                    
+                    cassetteDataModel.setStatus(Status.STOP);
+                    
+                    currentCassette.stop();
+                    
+                    SwingUtilities.invokeLater(new Runnable()
+                    {
+                        @Override
+                        public void run()
+                        {
+                            main.playerButtonWidget.popAllButtons();
+                        }
+                    });
+                    
+                    main.playerWidget.setCassete(null);
+                    
+                    main.selectPanel(CardPanels.LIBRARY);
+                }
+                catch (IOException | InterruptedException e1)
+                {
+                    ErrorMessage.showErrorMessage(e1);
+                }
+            }
+
+            @Override
+            public void onReverseClicked()
+            {
+                try
+                {
+                    Cassette currentCassette = libraryDataModel.getCurrentCassette();
+                    
+                    cassetteDataModel.setStatus(Status.STOP);
+                    
+                    currentCassette.stop();
+                    
+                    currentCassette.reverse();
+                    
+                    main.playerWidget.setCassete(currentCassette);
+                }
+                catch (IOException | InterruptedException e1)
+                {
+                    ErrorMessage.showErrorMessage(e1);
+                }
+            }
+        });
+        
+        main.editorWidget.addListener(new CassetteEditorWidget.Listener()
+        {
+            @Override
+            public void onLeave()
+            {
+                main.selectPanel(CardPanels.LIBRARY);
+            }
+        });
+        
+        main.selectPanel(CardPanels.LIBRARY);
+        
+        JFrame frame = new JFrame("Walkman Cassette Player");
+        frame.setIconImage(CassettePainter.CASSETTE_IMAGE);
+        frame.setSize(new Dimension(800, 600));
+        frame.setDefaultCloseOperation(JFrame.EXIT_ON_CLOSE);
+        frame.setLocationByPlatform(true);
+        frame.add(main);
+        frame.setVisible(true);
+    }
+}

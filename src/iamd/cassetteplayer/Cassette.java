@@ -1,0 +1,138 @@
+package iamd.cassetteplayer;
+
+import java.io.File;
+import java.io.FileNotFoundException;
+import java.io.IOException;
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.LinkedList;
+import org.jaudiotagger.audio.exceptions.CannotReadException;
+import org.jaudiotagger.audio.exceptions.InvalidAudioFrameException;
+import org.jaudiotagger.audio.exceptions.ReadOnlyFileException;
+import org.jaudiotagger.tag.TagException;
+
+import javazoom.jl.decoder.JavaLayerException;
+
+public class Cassette
+{
+    public enum Side
+    {
+        A, B;
+
+        public Side reverse()
+        {
+            if (this == A)
+                return B;
+            else
+                return A;
+        }
+    }
+    
+    final private CassetteSide sides[] = new CassetteSide[2];
+
+    private Side currentSide = Side.A;
+    
+    public Cassette(File ... audioFiles) throws FileNotFoundException, IOException, JavaLayerException, CannotReadException, TagException, ReadOnlyFileException, InvalidAudioFrameException
+    {        
+        LinkedList<File> audioFilesList = new LinkedList<File>(Arrays.asList(audioFiles));
+        
+        ArrayList<MP3FilePlayer> sideAAudioPlayers = new ArrayList<MP3FilePlayer>();
+        ArrayList<MP3FilePlayer> sideBAudioPlayers = new ArrayList<MP3FilePlayer>();
+    
+        CassetteSide sideA = this.sides[Side.A.ordinal()] = new CassetteSide(Side.A, sideAAudioPlayers);
+        CassetteSide sideB = this.sides[Side.B.ordinal()] = new CassetteSide(Side.B, sideBAudioPlayers);
+        
+        int sideASideBFrameDiff = sideA.getTotalFrameCount() - sideB.getTotalFrameCount();
+        
+        while (!audioFilesList.isEmpty())
+        {
+            if (sideASideBFrameDiff <= 0)
+                sideAAudioPlayers.add(MP3FilePlayer.createFromFile(audioFilesList.removeFirst()));
+            else
+                sideBAudioPlayers.add(0, MP3FilePlayer.createFromFile(audioFilesList.removeLast()));
+            
+            sideASideBFrameDiff = sideA.getTotalFrameCount() - sideB.getTotalFrameCount();
+        }
+        
+        while (sideASideBFrameDiff < 0)
+        {
+            sideAAudioPlayers.add(MP3FilePlayer.createNoise(-sideASideBFrameDiff));
+            
+            sideASideBFrameDiff = sideA.getTotalFrameCount() - sideB.getTotalFrameCount();
+        }
+        
+        while (sideASideBFrameDiff > 0)
+        {
+            sideBAudioPlayers.add(MP3FilePlayer.createNoise(sideASideBFrameDiff));
+            
+            sideASideBFrameDiff = sideA.getTotalFrameCount() - sideB.getTotalFrameCount();
+        }
+        
+        sideA.initialize();
+        sideB.initialize();
+    }
+
+    public CassetteSide getSide(Side side)
+    {
+        return this.sides[side.ordinal()];
+    }
+    
+    private CassetteSide getCurrentSide()
+    {
+        return this.getSide(this.currentSide);
+    }
+    
+    public int getTotalFrameCount()
+    {
+        return this.getCurrentSide().getTotalFrameCount();
+    }
+
+    public int getCurrentFrame()
+    {
+        return this.getCurrentSide().getCurrentFrame();
+    }
+
+    public boolean ffwd() throws JavaLayerException, IOException, InterruptedException
+    {
+        return this.getCurrentSide().ffwd();
+    }
+
+    public boolean rwnd() throws IOException, InterruptedException
+    {
+        return this.getCurrentSide().rwnd();
+    }
+
+    public void debug()
+    {
+        this.getCurrentSide().debug();
+    }
+
+    public boolean play() throws IOException, JavaLayerException
+    {
+        return this.getCurrentSide().play();
+    }
+
+    public void stop() throws IOException, InterruptedException
+    {
+        this.getCurrentSide().stop();
+    }
+
+    public CassettePainter getCassettePainter()
+    {
+        return this.getCurrentSide().getCassettePainter();
+    }
+
+    public void setCurrentFrame(int frame) throws IOException, InterruptedException
+    {
+        this.getCurrentSide().setCurrentFrame(frame);
+    }
+
+    public void reverse() throws IOException, InterruptedException
+    {
+        int currentFrame = this.getCurrentFrame();
+        
+        this.currentSide = this.currentSide.reverse();
+
+        this.setCurrentFrame(this.getTotalFrameCount() - currentFrame);
+    }
+}

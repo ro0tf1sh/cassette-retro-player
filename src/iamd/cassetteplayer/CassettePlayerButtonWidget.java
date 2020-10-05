@@ -1,0 +1,137 @@
+package iamd.cassetteplayer;
+
+import java.awt.Dimension;
+import java.awt.GridLayout;
+import java.awt.Image;
+import java.awt.event.ActionEvent;
+import java.awt.event.ActionListener;
+import java.awt.image.BufferedImage;
+import java.io.IOException;
+import java.util.ArrayList;
+
+import javax.imageio.ImageIO;
+import javax.sound.sampled.AudioSystem;
+import javax.sound.sampled.Clip;
+import javax.swing.ButtonGroup;
+import javax.swing.ImageIcon;
+import javax.swing.JPanel;
+import javax.swing.JToggleButton;
+
+import iamd.cassetteplayer.CassettePlayerDataModel.Status;
+
+@SuppressWarnings("serial")
+public class CassettePlayerButtonWidget extends JPanel
+{
+    public interface Listener
+    {
+        public void onButtonClicked(Status requestedStatus);
+
+        public void onReverseClicked();
+
+        public void onEjectClicked();
+    }
+    
+    final private ArrayList<Listener> listeners = new ArrayList<Listener>();
+
+    public void addListener(Listener listener)
+    {
+        this.listeners.add(listener);
+    }
+
+    final private JToggleButton invisibleStopButton = new JToggleButton();
+
+    private Clip clip = null;
+    {
+        try
+        {
+            clip = AudioSystem.getClip();
+            clip.open(AudioSystem.getAudioInputStream(Main.class.getResourceAsStream("buttons/button14.wav")));
+        }
+        catch (Exception exc)
+        {
+            exc.printStackTrace(System.out);
+        }
+    }    
+
+    public CassettePlayerButtonWidget() throws IOException
+    {
+        this.setLayout(new GridLayout(1, 7));
+        
+        this.setPreferredSize(new Dimension(50, 50));
+        
+        ButtonGroup buttonGroup = new ButtonGroup();
+        
+        buttonGroup.add(this.invisibleStopButton);
+        
+        BufferedImage ejectIcon = ImageIO.read(Main.class.getResourceAsStream("buttons/eject.png"));
+        JToggleButton ejectButton = new JToggleButton(new ImageIcon(ejectIcon.getScaledInstance(32, 32, Image.SCALE_SMOOTH)));
+        ejectButton.setToolTipText("EJECT - Go to library");
+        ejectButton.setFocusable(false);
+        this.add(ejectButton);
+        buttonGroup.add(ejectButton);
+        
+        for (CassettePlayerDataModel.Status status : CassettePlayerDataModel.Status.values())
+        {
+            BufferedImage icon = ImageIO.read(Main.class.getResourceAsStream("buttons/" + status.name().toLowerCase() + ".png"));
+            JToggleButton button = new JToggleButton(new ImageIcon(icon.getScaledInstance(32, 32, Image.SCALE_SMOOTH)));
+            button.setToolTipText(status.name());
+            button.setFocusable(false);
+            this.add(button);
+            buttonGroup.add(button);
+            
+            button.addActionListener(new ActionListener()
+            {
+                @Override
+                public void actionPerformed(ActionEvent e)
+                {
+                    playClick();
+                    
+                    for (Listener listener : listeners)
+                        listener.onButtonClicked(status);
+                }
+            });
+        }
+
+        BufferedImage reverseIcon = ImageIO.read(Main.class.getResourceAsStream("buttons/reverse.png"));
+        JToggleButton reverseButton = new JToggleButton(new ImageIcon(reverseIcon.getScaledInstance(32, 32, Image.SCALE_SMOOTH)));
+        reverseButton.setToolTipText("REVERSE");
+        reverseButton.setFocusable(false);
+        this.add(reverseButton);
+        buttonGroup.add(reverseButton);
+
+        ejectButton.addActionListener(new ActionListener()
+        {
+            @Override
+            public void actionPerformed(ActionEvent e)
+            {
+                playClick();
+
+                for (Listener listener : listeners)
+                    listener.onEjectClicked();
+            }
+        });
+        
+        reverseButton.addActionListener(new ActionListener()
+        {
+            @Override
+            public void actionPerformed(ActionEvent e)
+            {
+                playClick();
+
+                for (Listener listener : listeners)
+                    listener.onReverseClicked();
+            }
+        });
+    }
+
+    public void playClick()
+    {
+        if (clip != null)
+            clip.start();
+    }
+    
+    public void popAllButtons()
+    {
+        this.invisibleStopButton.doClick();
+    }
+}

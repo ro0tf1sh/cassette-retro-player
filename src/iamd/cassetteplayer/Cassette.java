@@ -1,5 +1,9 @@
 package iamd.cassetteplayer;
 
+import java.awt.Dimension;
+import java.awt.Graphics2D;
+import java.awt.Shape;
+import java.awt.geom.AffineTransform;
 import java.io.File;
 import java.io.FileNotFoundException;
 import java.io.IOException;
@@ -11,6 +15,8 @@ import org.jaudiotagger.audio.exceptions.InvalidAudioFrameException;
 import org.jaudiotagger.audio.exceptions.ReadOnlyFileException;
 import org.jaudiotagger.tag.TagException;
 
+import iamd.cassetteplayer.audio.MP3FilePlayer;
+import iamd.cassetteplayer.model.CassetteDesignDataModel;
 import javazoom.jl.decoder.JavaLayerException;
 
 public class Cassette
@@ -27,6 +33,10 @@ public class Cassette
                 return A;
         }
     }
+    
+    final private CassetteDesignDataModel designDataModel = new CassetteDesignDataModel();
+    
+    final private CassettePainter cassettePainter = new CassettePainter();
     
     final private CassetteSide sides[] = new CassetteSide[2];
 
@@ -72,59 +82,59 @@ public class Cassette
         sideB.initialize();
     }
 
-    public CassetteSide getSide(Side side)
+    public CassetteSide getCassetteSide(Side side)
     {
         return this.sides[side.ordinal()];
     }
     
-    private CassetteSide getCurrentSide()
+    public CassetteSide getCurrentCassetteSide()
     {
-        return this.getSide(this.currentSide);
+        return this.getCassetteSide(this.currentSide);
+    }
+    
+    public Side getCurrentSide()
+    {
+        return this.currentSide;
     }
     
     public int getTotalFrameCount()
     {
-        return this.getCurrentSide().getTotalFrameCount();
+        return this.getCurrentCassetteSide().getTotalFrameCount();
     }
 
     public int getCurrentFrame()
     {
-        return this.getCurrentSide().getCurrentFrame();
+        return this.getCurrentCassetteSide().getCurrentFrame();
     }
 
     public boolean ffwd() throws JavaLayerException, IOException, InterruptedException
     {
-        return this.getCurrentSide().ffwd();
+        return this.getCurrentCassetteSide().ffwd();
     }
 
     public boolean rwnd() throws IOException, InterruptedException
     {
-        return this.getCurrentSide().rwnd();
+        return this.getCurrentCassetteSide().rwnd();
     }
 
     public void debug()
     {
-        this.getCurrentSide().debug();
+        this.getCurrentCassetteSide().debug();
     }
 
     public boolean play() throws IOException, JavaLayerException
     {
-        return this.getCurrentSide().play();
+        return this.getCurrentCassetteSide().play();
     }
 
     public void stop() throws IOException, InterruptedException
     {
-        this.getCurrentSide().stop();
-    }
-
-    public CassettePainter getCassettePainter()
-    {
-        return this.getCurrentSide().getCassettePainter();
+        this.getCurrentCassetteSide().stop();
     }
 
     public void setCurrentFrame(int frame) throws IOException, InterruptedException
     {
-        this.getCurrentSide().setCurrentFrame(frame);
+        this.getCurrentCassetteSide().setCurrentFrame(frame);
     }
 
     public void reverse() throws IOException, InterruptedException
@@ -134,5 +144,21 @@ public class Cassette
         this.currentSide = this.currentSide.reverse();
 
         this.setCurrentFrame(this.getTotalFrameCount() - currentFrame);
+    }
+
+    public CassetteDesignDataModel getDesignDataModel()
+    {
+        return this.designDataModel;
+    }
+
+    public Shape paint(Graphics2D g2, Dimension size, AffineTransform tx2, Side side, int rotation)
+    {
+        return this.cassettePainter.paintCassette(g2, size, tx2, this.designDataModel, 
+                this.getCassetteSide(side), this.getCurrentFrame(), this.getTotalFrameCount(), rotation);
+    }
+
+    public void invalidateCache()
+    {
+        this.cassettePainter.invalidateCache();
     }
 }

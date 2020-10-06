@@ -1,7 +1,9 @@
-package iamd.cassetteplayer;
+package iamd.cassetteplayer.model;
 
 import java.awt.event.MouseEvent;
 import java.util.ArrayList;
+
+import iamd.cassetteplayer.Cassette;
 
 public class CassetteLibraryDataModel
 {

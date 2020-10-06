@@ -1,4 +1,4 @@
-package iamd.cassetteplayer;
+package iamd.cassetteplayer.ui;
 
 import java.awt.Dimension;
 import java.awt.GridLayout;
@@ -19,7 +19,9 @@ import javax.swing.ImageIcon;
 import javax.swing.JPanel;
 import javax.swing.JToggleButton;
 
-import iamd.cassetteplayer.CassettePlayerDataModel.Status;
+import iamd.cassetteplayer.Main;
+import iamd.cassetteplayer.model.CassettePlayerDataModel;
+import iamd.cassetteplayer.model.CassettePlayerDataModel.Status;
 
 @SuppressWarnings("serial")
 public class CassettePlayerButtonWidget extends JPanel

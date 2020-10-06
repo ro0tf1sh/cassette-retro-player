@@ -1,4 +1,4 @@
-package iamd.cassetteplayer;
+package iamd.cassetteplayer.ui;
 
 import java.awt.Color;
 import java.awt.Dimension;
@@ -13,7 +13,11 @@ import java.util.ArrayList;
 
 import javax.swing.Timer;
 
-import iamd.cassetteplayer.CassettePlayerDataModel.Status;
+import iamd.cassetteplayer.Cassette;
+import iamd.cassetteplayer.model.CassetteLibraryDataModel;
+import iamd.cassetteplayer.model.CassettePlayerDataModel;
+import iamd.cassetteplayer.model.CassettePlayerDataModel.Status;
+import iamd.cassetteplayer.CassettePainter;
 import iamd.ui.GraphicsPanel;
 
 @SuppressWarnings("serial")
@@ -93,9 +97,7 @@ public class CassettePlayerWidget extends GraphicsPanel
         }
         else
         {
-            this.cassettePainter = cassette.getCassettePainter();
-        
-            this.cassettePainter.invalidateCache();
+            this.libraryDataModel.getCurrentCassette().invalidateCache();
         }
     }
     
@@ -150,10 +152,8 @@ public class CassettePlayerWidget extends GraphicsPanel
         g2.setColor(Color.pink);
         g2.fillRect(0, 0, size.width, size.height);
         
-        int currentFrame = this.libraryDataModel.getCurrentCassette().getCurrentFrame();
-        int frameCount = this.libraryDataModel.getCurrentCassette().getTotalFrameCount();
-        
-        if (this.cassettePainter != null)
-            this.cassettePainter.paintCassette(g2, getSize(), tx2, currentFrame, frameCount, this.rotation);
+        Cassette currentCassette = this.libraryDataModel.getCurrentCassette();
+
+        currentCassette.paint(g2, getSize(), tx2, currentCassette.getCurrentSide(), this.rotation);
     }
 }

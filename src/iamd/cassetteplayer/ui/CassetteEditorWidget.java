@@ -1,4 +1,4 @@
-package iamd.cassetteplayer;
+package iamd.cassetteplayer.ui;
 
 import java.awt.BorderLayout;
 import java.awt.Color;
@@ -38,7 +38,13 @@ import javax.swing.border.LineBorder;
 import javax.swing.border.TitledBorder;
 import javax.swing.table.DefaultTableModel;
 
+import iamd.cassetteplayer.Cassette;
+import iamd.cassetteplayer.CassetteDesign;
+import iamd.cassetteplayer.model.CassetteLibraryDataModel;
+import iamd.cassetteplayer.model.CassetteDesignDataModel;
+import iamd.cassetteplayer.CassettePainter;
 import iamd.cassetteplayer.Cassette.Side;
+import iamd.cassetteplayer.audio.MP3FilePlayer;
 import iamd.ui.AttributeEditorListener;
 import iamd.ui.BorderListPanelGenerator;
 import iamd.ui.ComboBoxEditor;
@@ -134,7 +140,7 @@ public class CassetteEditorWidget extends JPanel
                                     CassettePainter.CASSETTE_IMAGE_SIZE.height));
 
                     if (currentCassette != null)
-                        currentCassette.getCassettePainter().invalidateCache();
+                        currentCassette.invalidateCache();
                 }
             });
         }
@@ -143,7 +149,7 @@ public class CassetteEditorWidget extends JPanel
         protected void paint(Graphics2D g2, AffineTransform tx2, Dimension size)
         {
             if (currentCassette != null)
-                currentCassette.getCassettePainter().paintCassette(g2, getSize(), tx2, 0, 1, 0);
+                currentCassette.paint(g2, getSize(), tx2, currentCassette.getCurrentSide(), 0);
         }
     };
 
@@ -336,11 +342,14 @@ public class CassetteEditorWidget extends JPanel
                     
                     Color newColor = JColorChooser.showDialog(CassetteEditorWidget.this.getParent(), "Select color", initialColor);
                     
-                    colorField.set(o, newColor);
+                    if (newColor != null)
+                    {
+                        colorField.set(o, newColor);
                     
-                    panel.repaint();
+                        panel.repaint();
                     
-                    updateCassette();
+                        updateCassette();
+                    }
                 }
                 catch (IllegalArgumentException | IllegalAccessException
                         | NoSuchFieldException | SecurityException e1)
@@ -425,7 +434,7 @@ public class CassetteEditorWidget extends JPanel
 
     protected void updateCassette()
     {
-        CassettePainterDataModel cassettePainterModel = this.currentCassette.getCassettePainter().getDataModel();
+        CassetteDesignDataModel cassettePainterModel = this.currentCassette.getDesignDataModel();
         
         cassettePainterModel.setDesign    (this.design);
         cassettePainterModel.setCaseColor (this.caseColor);
@@ -435,10 +444,11 @@ public class CassetteEditorWidget extends JPanel
         cassettePainterModel.setHeaderFamily(this.headerFontFamily);
         cassettePainterModel.setBodyTextFamily(this.bodyTextFontFamily);
         
-        this.currentCassette.getSide(Side.A).setPrintedText(this.headerLineA, this.bodyTextA);
-        this.currentCassette.getSide(Side.B).setPrintedText(this.headerLineB, this.bodyTextB);
+        this.currentCassette.getCassetteSide(Side.A).setPrintedText(this.headerLineA, this.bodyTextA);
+        this.currentCassette.getCassetteSide(Side.B).setPrintedText(this.headerLineB, this.bodyTextB);
         
-        this.currentCassette.getCassettePainter().invalidateCache();
+        this.currentCassette.invalidateCache();
+        
         this.cassettePreviewPanel.repaint();
     }
 
@@ -446,7 +456,7 @@ public class CassetteEditorWidget extends JPanel
     {
         this.currentCassette = cassette;
         
-        CassettePainterDataModel cassettePainterModel = this.currentCassette.getCassettePainter().getDataModel();
+        CassetteDesignDataModel cassettePainterModel = this.currentCassette.getDesignDataModel();
 
         this.design = cassettePainterModel.getDesign();
         this.caseColor = cassettePainterModel.getCaseColor();
@@ -456,10 +466,10 @@ public class CassetteEditorWidget extends JPanel
         this.headerFontFamily = cassettePainterModel.getHeaderFontFamily();
         this.bodyTextFontFamily = cassettePainterModel.getBodyTextFontFamily();
         
-        this.headerLineA = cassette.getSide(Side.A).getHeaderLine();
-        this.headerLineB = cassette.getSide(Side.B).getHeaderLine();
-        this.bodyTextA = cassette.getSide(Side.A).getBodyText();
-        this.bodyTextB = cassette.getSide(Side.B).getBodyText();
+        this.headerLineA = cassette.getCassetteSide(Side.A).getHeaderLine();
+        this.headerLineB = cassette.getCassetteSide(Side.B).getHeaderLine();
+        this.bodyTextA = cassette.getCassetteSide(Side.A).getBodyText();
+        this.bodyTextB = cassette.getCassetteSide(Side.B).getBodyText();
         
         this.headerLineEditorA.initializeValue(this.headerLineA);
         this.headerLineEditorB.initializeValue(this.headerLineB);
@@ -472,7 +482,7 @@ public class CassetteEditorWidget extends JPanel
         while (this.tableModelB.getRowCount() > 0)
             this.tableModelB.removeRow(0);
     
-        for (MP3FilePlayer file : Arrays.asList(cassette.getSide(Side.A).getAllAudioPlayers()))
+        for (MP3FilePlayer file : Arrays.asList(cassette.getCassetteSide(Side.A).getAllAudioPlayers()))
         {
             if (file.file == null)
                 break;
@@ -481,7 +491,7 @@ public class CassetteEditorWidget extends JPanel
                     new Object[] { new CassetteTrackObject(file), file.artist, file.album, file.getTrackLengthAsString() });
         }
 
-        for (MP3FilePlayer file : Arrays.asList(cassette.getSide(Side.B).getAllAudioPlayers()))
+        for (MP3FilePlayer file : Arrays.asList(cassette.getCassetteSide(Side.B).getAllAudioPlayers()))
         {
             if (file.file == null)
                 break;
@@ -490,6 +500,6 @@ public class CassetteEditorWidget extends JPanel
                     new Object[] { new CassetteTrackObject(file), file.artist, file.album, file.getTrackLengthAsString() });
         }
         
-        this.currentCassette.getCassettePainter().invalidateCache();
+        this.currentCassette.invalidateCache();
     }
 }

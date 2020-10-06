@@ -1,4 +1,4 @@
-package iamd.cassetteplayer;
+package iamd.cassetteplayer.audio;
 
 import java.io.InputStream;
 

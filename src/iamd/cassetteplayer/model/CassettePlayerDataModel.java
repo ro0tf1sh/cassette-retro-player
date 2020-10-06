@@ -1,8 +1,8 @@
-package iamd.cassetteplayer;
+package iamd.cassetteplayer.model;
 
 public class CassettePlayerDataModel
 {
-    enum Status
+    public enum Status
     {
         STOP,
         RWND, 

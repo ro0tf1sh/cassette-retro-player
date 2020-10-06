@@ -1,12 +1,14 @@
-package iamd.cassetteplayer;
+package iamd.cassetteplayer.model;
 
 import java.awt.Color;
 import java.awt.Font;
 import java.awt.Graphics2D;
 import java.awt.geom.AffineTransform;
-import iamd.cassetteplayer.Cassette.Side;
 
-public class CassettePainterDataModel
+import iamd.cassetteplayer.CassetteDesign;
+import iamd.cassetteplayer.CassetteSide;
+
+public class CassetteDesignDataModel
 {
     private CassetteDesign design = CassetteDesign.RAINBOW;
     protected Font detailsFont = new Font("Arial", Font.BOLD, 12);
@@ -19,17 +21,11 @@ public class CassettePainterDataModel
     protected Color labelColor = Color.yellow;
     protected Color textColor = Color.black;
     
-    final protected Side side;
-    
-    protected String headerLine, bodyText;
-    protected String qualityBitRate;
-    protected String qualityStereo;
-    
-    public CassettePainterDataModel(Side side)
+    public void paintLabel(Graphics2D g2, AffineTransform tx2, CassetteSide cassetteSide, double w, double h)
     {
-        this.side = side;
+        this.design.algorithm.paintLabel(g2, tx2, w, h, cassetteSide, this);
     }
-    
+
     public Color getLateralColor()
     {
         return this.caseColor.darker();
@@ -110,8 +106,24 @@ public class CassettePainterDataModel
         this.bodyTextFont = new Font(fontFamily, this.bodyTextFont.getStyle(), this.bodyTextFont.getSize());
     }
     
-    public void paintLabel(Graphics2D g2, AffineTransform tx2, double w, double h)
+    public Font getBodyTextFont()
     {
-        this.design.algorithm.paintLabel(g2, tx2, w, h, this);
+        return this.bodyTextFont;
     }
+
+    public Font getHeaderFont()
+    {
+        return this.headerFont;
+    }
+
+    public Font getSideFont()
+    {
+        return this.sideFont;
+    }
+
+    public Font getDetailsFont()
+    {
+        return this.detailsFont;
+    }
+
 }

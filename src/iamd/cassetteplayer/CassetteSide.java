@@ -4,24 +4,26 @@ import java.io.IOException;
 import java.util.ArrayList;
 
 import iamd.cassetteplayer.Cassette.Side;
+import iamd.cassetteplayer.audio.MP3FilePlayer;
 import iamd.ui.ErrorMessage;
 import javazoom.jl.decoder.JavaLayerException;
 
-class CassetteSide
+public class CassetteSide
 {
     final private ArrayList<MP3FilePlayer> audioPlayers;
     
-    final private CassettePainter cassettePainter;
-    
+    final public Side side;
+    protected String headerLine, bodyText;
+    protected String qualityBitRate;
+    protected String qualityChannel;
+
     private int currentAudioPlayer = 0;
     
     public CassetteSide(Side side, ArrayList<MP3FilePlayer> audioPlayers)
     {
+        this.side = side;
+        
         this.audioPlayers = audioPlayers;
-        
-        CassettePainterDataModel painterDataModel = new CassettePainterDataModel(side);
-        
-        this.cassettePainter = new CassettePainter(painterDataModel);
     }
     
     public void initialize()
@@ -90,36 +92,62 @@ class CassetteSide
             else
                 headerLine = "Various Artists";
             
-            CassettePainterDataModel painterDataModel = this.cassettePainter.getDataModel();
-            
-            painterDataModel.qualityBitRate = this.audioPlayers.get(0).bitrate;
-            painterDataModel.qualityStereo = this.audioPlayers.get(0).channels;
-            painterDataModel.headerLine = headerLine;
-            painterDataModel.bodyText = bodyText;
+            this.qualityBitRate = this.audioPlayers.get(0).bitrate;
+            this.qualityChannel = this.audioPlayers.get(0).channels;
+            this.headerLine = headerLine;
+            this.bodyText = bodyText;
         }
+    }
+
+    public void setPrintedText(String headerLine, String bodyText)
+    {
+        this.headerLine = headerLine;
+        this.bodyText = bodyText;
+    }
+
+    public Side getSide()
+    {
+        return this.side;
+    }
+
+    public String getBodyText()
+    {
+        return this.bodyText;
     }
 
     public String getHeaderLine()
     {
-        return this.cassettePainter.getDataModel().headerLine;
+        return this.headerLine;
     }
-    
-    public String getBodyText()
+
+    public String getChannelQuality()
     {
-        return this.cassettePainter.getDataModel().bodyText;
+        return this.qualityChannel;
     }
-    
-    public void setPrintedText(String headerLine, String bodyText)
+
+    public String getQualityBitRate()
     {
-        CassettePainterDataModel painterDataModel = this.cassettePainter.getDataModel();
-        
-        painterDataModel.headerLine = headerLine;
-        painterDataModel.bodyText = bodyText;
+        return this.qualityBitRate;
     }
-    
-    public CassettePainter getCassettePainter()
+
+    public void setQualityBitRate(String bitrate)
     {
-        return this.cassettePainter;
+        this.qualityBitRate = bitrate;
+    }
+
+    public void setQualityChannel(String channels)
+    {
+        this.qualityChannel = channels;
+    }
+
+    public void setHeaderLine(String headerLine)
+    {
+        this.headerLine = headerLine;
+    }
+
+    public void setBodyText(String bodyText)
+    {
+        this.bodyText = bodyText;
     }
 
     public MP3FilePlayer[] getAllAudioPlayers()

@@ -24,8 +24,14 @@ import org.jaudiotagger.audio.exceptions.InvalidAudioFrameException;
 import org.jaudiotagger.audio.exceptions.ReadOnlyFileException;
 import org.jaudiotagger.tag.TagException;
 
-import iamd.cassetteplayer.CassettePlayerDataModel.Status;
-import iamd.cassetteplayer.MainWindow.CardPanels;
+import iamd.cassetteplayer.model.CassetteLibraryDataModel;
+import iamd.cassetteplayer.model.CassettePlayerDataModel;
+import iamd.cassetteplayer.model.CassettePlayerDataModel.Status;
+import iamd.cassetteplayer.ui.CassetteEditorWidget;
+import iamd.cassetteplayer.ui.CassettePlayerButtonWidget;
+import iamd.cassetteplayer.ui.CassettePlayerWidget;
+import iamd.cassetteplayer.ui.MainWindow;
+import iamd.cassetteplayer.ui.MainWindow.CardPanels;
 import iamd.ui.ErrorMessage;
 import javazoom.jl.decoder.JavaLayerException;
 import net.iharder.dnd.FileDrop;

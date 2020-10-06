@@ -1,4 +1,4 @@
-package iamd.cassetteplayer;
+package iamd.cassetteplayer.ui;
 
 import java.awt.BasicStroke;
 import java.awt.Color;
@@ -17,7 +17,10 @@ import java.awt.geom.Area;
 import java.awt.geom.Rectangle2D;
 import java.awt.geom.RoundRectangle2D;
 
+import iamd.cassetteplayer.Cassette;
 import iamd.cassetteplayer.Cassette.Side;
+import iamd.cassetteplayer.model.CassetteLibraryDataModel;
+import iamd.cassetteplayer.CassettePainter;
 import iamd.ui.GraphicsPanel;
 import iamd.ui.ScopedAffineTransform;
 
@@ -131,7 +134,7 @@ public class CassetteLibraryWidget extends GraphicsPanel
                         cols * CassettePainter.CASSETTE_IMAGE_SIZE.getHeight()));
 
         for (Cassette cassette : this.dataModel.getCassettes())
-            cassette.getCassettePainter().invalidateCache();
+            cassette.invalidateCache();
         
         this.repaint();
     }
@@ -163,19 +166,14 @@ public class CassetteLibraryWidget extends GraphicsPanel
     
                     if (i < cassettes.length)
                     {
-                        int currentFrame = cassettes[i].getCurrentFrame();
-                        int frameCount = cassettes[i].getTotalFrameCount();
-                        
-                        CassettePainter cassettePainter = cassettes[i].getCassettePainter();
-                        
-                        Shape outline = cassettePainter.paintCassette(g2, size, tx2, currentFrame, frameCount, 0);
+                        Shape outline = cassettes[i].paint(g2, size, tx2, cassettes[i].getCurrentSide(), 0);
                         
                         if (outline.contains(this.currentMouseLocation))
                         {
                             this.hoverCassette = i;
                             
-                            String sideAHeaderLine = cassettes[i].getSide(Side.A).getHeaderLine();
-                            String sideBHeaderLine = cassettes[i].getSide(Side.B).getHeaderLine();
+                            String sideAHeaderLine = cassettes[i].getCassetteSide(Side.A).getHeaderLine();
+                            String sideBHeaderLine = cassettes[i].getCassetteSide(Side.B).getHeaderLine();
 
                             if (sideAHeaderLine.equals(sideBHeaderLine))
                                 this.setToolTipText(sideAHeaderLine);

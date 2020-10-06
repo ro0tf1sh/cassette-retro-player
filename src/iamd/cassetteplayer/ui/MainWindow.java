@@ -1,10 +1,13 @@
-package iamd.cassetteplayer;
+package iamd.cassetteplayer.ui;
 
 import java.awt.BorderLayout;
 import java.awt.CardLayout;
 import java.io.IOException;
 
 import javax.swing.JPanel;
+
+import iamd.cassetteplayer.model.CassetteLibraryDataModel;
+import iamd.cassetteplayer.model.CassettePlayerDataModel;
 
 @SuppressWarnings("serial")
 public class MainWindow extends JPanel
@@ -39,7 +42,7 @@ public class MainWindow extends JPanel
         this.add(this.editorWidget, CardPanels.EDITOR.name());
     }
 
-    protected void selectPanel(CardPanels panel)
+    public void selectPanel(CardPanels panel)
     {
         ((CardLayout) this.getLayout()).show(this, panel.name());
     }

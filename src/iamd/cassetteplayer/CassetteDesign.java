@@ -8,6 +8,7 @@ import java.awt.geom.Rectangle2D;
 import java.awt.geom.RoundRectangle2D;
 import java.util.ArrayList;
 
+import iamd.cassetteplayer.model.CassetteDesignDataModel;
 import iamd.ui.ScopedAffineTransform;
 
 public enum CassetteDesign
@@ -16,20 +17,20 @@ public enum CassetteDesign
     {
         @Override
         public void paintLabel(Graphics2D g2, AffineTransform tx2, double w,
-                double h, CassettePainterDataModel dataModel)
+                double h, CassetteSide cassetteSide, CassetteDesignDataModel dataModel)
         {
-            g2.setColor(dataModel.labelColor);
+            g2.setColor(dataModel.getLabelColor());
             g2.fill(tx2.createTransformedShape(new RoundRectangle2D.Double(0, 0, w, h, 32, 32)));
             
-            g2.setColor(dataModel.labelColor.darker().darker());
+            g2.setColor(dataModel.getLabelColor().darker().darker());
             g2.fill(tx2.createTransformedShape(new RoundRectangle2D.Double(5, 5, w - 10, h - 10, 32, 32)));
 
-            g2.setColor(dataModel.labelColor);
+            g2.setColor(dataModel.getLabelColor());
             g2.fill(tx2.createTransformedShape(new Rectangle2D.Double(0, 20, w, 80)));
             
-            paintSideAndQuality(g2, tx2, w, h, dataModel);
+            paintSideAndQuality(g2, tx2, w, h, cassetteSide, dataModel);
             
-            paintHeaderAndBodyText(g2, tx2, w, dataModel);
+            paintHeaderAndBodyText(g2, tx2, w, cassetteSide, dataModel);
         }
     }),
     
@@ -37,12 +38,12 @@ public enum CassetteDesign
     {
         @Override
         public void paintLabel(Graphics2D g2, AffineTransform tx2, double w,
-                double h, CassettePainterDataModel dataModel)
+                double h, CassetteSide cassetteSide, CassetteDesignDataModel dataModel)
         {
-            g2.setColor(dataModel.labelColor);
+            g2.setColor(dataModel.getLabelColor());
             g2.fill(tx2.createTransformedShape(new RoundRectangle2D.Double(0, 0, w, h, 32, 32)));
             
-            g2.setColor(dataModel.labelColor.darker().darker());
+            g2.setColor(dataModel.getLabelColor().darker().darker());
             g2.fill(tx2.createTransformedShape(new RoundRectangle2D.Double(5, 5, w - 10, h - 10, 32, 32)));
 
             double bandSize = 128;
@@ -65,18 +66,18 @@ public enum CassetteDesign
                         w - 10, bandSize / colors.length)));
             }
             
-            g2.setColor(dataModel.labelColor);
+            g2.setColor(dataModel.getLabelColor());
             g2.fill(tx2.createTransformedShape(new Rectangle2D.Double(0, 20, w, 80)));
             
-            paintSideAndQuality(g2, tx2, w, h, dataModel);
+            paintSideAndQuality(g2, tx2, w, h, cassetteSide, dataModel);
             
-            paintHeaderAndBodyText(g2, tx2, w, dataModel);
+            paintHeaderAndBodyText(g2, tx2, w, cassetteSide, dataModel);
         }
     });
     
-    interface PaintingAlgorithmIfz
+    public interface PaintingAlgorithmIfz
     {
-        public void paintLabel(Graphics2D g2, AffineTransform tx2, double w, double h, CassettePainterDataModel dataModel);
+        public void paintLabel(Graphics2D g2, AffineTransform tx2, double w, double h, CassetteSide cassetteSide, CassetteDesignDataModel dataModel);
     }
 
     final public PaintingAlgorithmIfz algorithm;
@@ -87,7 +88,7 @@ public enum CassetteDesign
     }
 
     static private void paintHeaderAndBodyText(Graphics2D g2, AffineTransform tx2, double w,
-            CassettePainterDataModel dataModel)
+            CassetteSide cassetteSide, CassetteDesignDataModel dataModel)
     {
         try (ScopedAffineTransform sat = new ScopedAffineTransform(g2))
         {
@@ -96,15 +97,15 @@ public enum CassetteDesign
             
             int maxStringWidth = (int) (.95 * w);
             
-            if (dataModel.bodyText != null)
+            if (cassetteSide.getBodyText() != null)
             {
-                g2.setFont(dataModel.bodyTextFont);
+                g2.setFont(dataModel.getBodyTextFont());
                 
-                FontMetrics fm = g2.getFontMetrics(dataModel.bodyTextFont);
+                FontMetrics fm = g2.getFontMetrics();
                 
                 int row = 0;
                 
-                for (String line : trimStringWidth(maxStringWidth, 2, fm, dataModel.bodyText))
+                for (String line : trimStringWidth(maxStringWidth, 2, fm, cassetteSide.getBodyText()))
                 {
                     g2.drawString(line, (int) - fm.stringWidth(line) / 2, 65 + 25 * row);
                     
@@ -112,13 +113,13 @@ public enum CassetteDesign
                 }
             }
             
-            if (dataModel.headerLine != null)
+            if (cassetteSide.getHeaderLine() != null)
             {
-                g2.setFont(dataModel.headerFont);
+                g2.setFont(dataModel.getHeaderFont());
                 
-                FontMetrics fm = g2.getFontMetrics(dataModel.headerFont);
+                FontMetrics fm = g2.getFontMetrics(dataModel.getHeaderFont());
                 
-                String printLine = trimStringWidth(maxStringWidth, 1, fm, dataModel.headerLine).get(0);
+                String printLine = trimStringWidth(maxStringWidth, 1, fm, cassetteSide.getHeaderLine()).get(0);
                 
                 if (printLine != null)
                     g2.drawString(printLine, (int) - fm.stringWidth(printLine) / 2, 40);
@@ -127,9 +128,9 @@ public enum CassetteDesign
     }
     
     static private void paintSideAndQuality(Graphics2D g2, AffineTransform tx2,
-            double w, double h, CassettePainterDataModel dataModel)
+            double w, double h, CassetteSide cassetteSide, CassetteDesignDataModel dataModel)
     {
-        g2.setColor(dataModel.textColor);
+        g2.setColor(dataModel.getTextColor());
         
         int lateralDecentering = 8;
         
@@ -137,22 +138,22 @@ public enum CassetteDesign
         {
             g2.transform(tx2);
             g2.translate((100 - lateralDecentering) * w / 100, 60 * h / 100);
-            g2.setFont(dataModel.sideFont);
+            g2.setFont(dataModel.getSideFont());
             
-            FontMetrics fm = g2.getFontMetrics(dataModel.sideFont);
+            FontMetrics fm = g2.getFontMetrics();
             
-            g2.drawString(dataModel.side.name(), - fm.stringWidth(dataModel.side.name()) / 2, 0);
+            g2.drawString(cassetteSide.getSide().name(), - fm.stringWidth(cassetteSide.getSide().name()) / 2, 0);
         }
         
         try (ScopedAffineTransform sat = new ScopedAffineTransform(g2))
         {
             g2.transform(tx2);
-            g2.translate(lateralDecentering * w / 100, 51 * h / 100);
-            g2.setFont(dataModel.detailsFont);
+            g2.translate(lateralDecentering * w / 100, 52 * h / 100);
+            g2.setFont(dataModel.getDetailsFont());
             
-            FontMetrics fm = g2.getFontMetrics(dataModel.detailsFont);
+            FontMetrics fm = g2.getFontMetrics(dataModel.getDetailsFont());
             
-            String[] messages = new String[] { dataModel.qualityStereo, dataModel.qualityBitRate };
+            String[] messages = new String[] { cassetteSide.getChannelQuality(), cassetteSide.getQualityBitRate() };
             
             int i = 0;
             

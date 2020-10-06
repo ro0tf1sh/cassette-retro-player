@@ -7,6 +7,7 @@ import java.awt.Dimension;
 import java.awt.Font;
 import java.awt.Graphics;
 import java.awt.Graphics2D;
+import java.awt.GraphicsEnvironment;
 import java.awt.GridLayout;
 import java.awt.event.ActionEvent;
 import java.awt.event.ActionListener;
@@ -38,7 +39,9 @@ import javax.swing.border.TitledBorder;
 import javax.swing.table.DefaultTableModel;
 
 import iamd.cassetteplayer.Cassette.Side;
+import iamd.ui.AttributeEditorListener;
 import iamd.ui.BorderListPanelGenerator;
+import iamd.ui.ComboBoxEditor;
 import iamd.ui.ErrorMessage;
 import iamd.ui.GraphicsPanel;
 import iamd.ui.GraphicsPanel.PanelMovement;
@@ -93,10 +96,13 @@ public class CassetteEditorWidget extends JPanel
         }
     };
 
+    public CassetteDesign design = CassetteDesign.BASIC;
     public Color caseColor = Color.white;
     public Color spoolColor = Color.white;
     public Color labelColor = Color.white;
     public Color textColor  = Color.white;
+    public String headerFontFamily = "Arial";
+    public String bodyTextFontFamily = "Arial";
     
     public String headerLineA = "", bodyTextA = "";
     public String headerLineB = "", bodyTextB = "";
@@ -140,16 +146,23 @@ public class CassetteEditorWidget extends JPanel
                 currentCassette.getCassettePainter().paintCassette(g2, getSize(), tx2, 0, 1, 0);
         }
     };
-    
+
     public CassetteEditorWidget(CassetteLibraryDataModel libraryDataModel)
     {
         this.setLayout(new BorderLayout());
         
         BorderListPanelGenerator generatorPainter = new BorderListPanelGenerator(BorderLayout.NORTH);
+        
+        generatorPainter.add(createComboBoxEditor("Design:", this, "design", CassetteDesign.values()));
+        
         generatorPainter.add(createColorEditor("Case color:",  this, "caseColor"));
         generatorPainter.add(createColorEditor("Label color:", this, "labelColor"));
         generatorPainter.add(createColorEditor("Text color:",  this, "textColor"));
         generatorPainter.add(createColorEditor("Spool color:", this, "spoolColor"));
+        
+        String[] fontFamilyNames = GraphicsEnvironment.getLocalGraphicsEnvironment().getAvailableFontFamilyNames();
+        generatorPainter.add(createComboBoxEditor("Header font:", this, "headerFontFamily", fontFamilyNames));
+        generatorPainter.add(createComboBoxEditor("Text font:", this, "bodyTextFontFamily", fontFamilyNames));
         
         JPanel painterPanel = new JPanel(new GridLayout(1, 2));
         painterPanel.add(generatorPainter.extractPanel());
@@ -291,22 +304,6 @@ public class CassetteEditorWidget extends JPanel
         this.add(bottomPanel, BorderLayout.SOUTH);
     }
 
-    protected void updateCassette()
-    {
-        CassettePainterDataModel cassettePainterModel = this.currentCassette.getCassettePainter().getDataModel();
-        
-        cassettePainterModel.setCaseColor (this.caseColor);
-        cassettePainterModel.setLabelColor(this.labelColor);
-        cassettePainterModel.setTextColor (this.textColor);
-        cassettePainterModel.setSpoolColor(this.spoolColor);
-        
-        this.currentCassette.getSide(Side.A).setPrintedText(this.headerLineA, this.bodyTextA);
-        this.currentCassette.getSide(Side.B).setPrintedText(this.headerLineB, this.bodyTextB);
-        
-        this.currentCassette.getCassettePainter().invalidateCache();
-        this.cassettePreviewPanel.repaint();
-    }
-
     private Component createColorEditor(String label, Object o, String fieldName)
     {
         JPanel panel = new JPanel()
@@ -381,16 +378,44 @@ public class CassetteEditorWidget extends JPanel
         return componentWithBorder(colorPanel.extractPanel(), new EmptyBorder(2, 2, 2, 2));
     }
 
-    static private Component createTextLineEditor(TextLineEditor lineEditor, String label, Object object, String fieldName)
+    private <T> Component createComboBoxEditor(String label, Object object, String fieldName, T[] values)
+    {
+        JPanel messagePanel = new JPanel(new BorderLayout());
+        messagePanel.add(componentWithBorder(new JLabel(label), new EmptyBorder(2, 5, 2, 5)), BorderLayout.WEST);
+        ComboBoxEditor<T> comboEditor = new ComboBoxEditor<>(values);
+        comboEditor.bindValue(object, fieldName);
+        comboEditor.addAttributeEditionListener(new AttributeEditorListener()
+        {
+            @Override
+            public void attributeModified(Object editingObject, Field editingField,
+                    Object value)
+            {
+                updateCassette();
+            }
+        });
+        messagePanel.add(comboEditor);
+        return componentWithBorder(messagePanel, new EmptyBorder(2, 2, 2, 2));
+    }
+
+    private Component createTextLineEditor(TextLineEditor lineEditor, String label, Object object, String fieldName)
     {
         JPanel messagePanel = new JPanel(new BorderLayout());
         messagePanel.add(componentWithBorder(new JLabel(label), new EmptyBorder(2, 5, 2, 5)), BorderLayout.WEST);
         lineEditor.bindValue(object, fieldName);
+        lineEditor.addAttributeEditionListener(new AttributeEditorListener()
+        {
+            @Override
+            public void attributeModified(Object editingObject, Field editingField,
+                    Object value)
+            {
+                updateCassette();
+            }
+        });
         messagePanel.add(lineEditor);
         return componentWithBorder(messagePanel, new EmptyBorder(2, 2, 2, 2));
     }
 
-    static protected JComponent componentWithBorder(JComponent component, Border border)
+    static private JComponent componentWithBorder(JComponent component, Border border)
     {
         JPanel panel = new JPanel(new BorderLayout());
         panel.setBorder(border);
@@ -398,16 +423,38 @@ public class CassetteEditorWidget extends JPanel
         return panel;
     }
 
+    protected void updateCassette()
+    {
+        CassettePainterDataModel cassettePainterModel = this.currentCassette.getCassettePainter().getDataModel();
+        
+        cassettePainterModel.setDesign    (this.design);
+        cassettePainterModel.setCaseColor (this.caseColor);
+        cassettePainterModel.setLabelColor(this.labelColor);
+        cassettePainterModel.setTextColor (this.textColor);
+        cassettePainterModel.setSpoolColor(this.spoolColor);
+        cassettePainterModel.setHeaderFamily(this.headerFontFamily);
+        cassettePainterModel.setBodyTextFamily(this.bodyTextFontFamily);
+        
+        this.currentCassette.getSide(Side.A).setPrintedText(this.headerLineA, this.bodyTextA);
+        this.currentCassette.getSide(Side.B).setPrintedText(this.headerLineB, this.bodyTextB);
+        
+        this.currentCassette.getCassettePainter().invalidateCache();
+        this.cassettePreviewPanel.repaint();
+    }
+
     public void setCassete(Cassette cassette)
     {
         this.currentCassette = cassette;
         
         CassettePainterDataModel cassettePainterModel = this.currentCassette.getCassettePainter().getDataModel();
-        
+
+        this.design = cassettePainterModel.getDesign();
         this.caseColor = cassettePainterModel.getCaseColor();
         this.labelColor = cassettePainterModel.getLabelColor();
         this.textColor = cassettePainterModel.getTextColor();
         this.spoolColor = cassettePainterModel.getSpoolColor();
+        this.headerFontFamily = cassettePainterModel.getHeaderFontFamily();
+        this.bodyTextFontFamily = cassettePainterModel.getBodyTextFontFamily();
         
         this.headerLineA = cassette.getSide(Side.A).getHeaderLine();
         this.headerLineB = cassette.getSide(Side.B).getHeaderLine();
@@ -442,5 +489,7 @@ public class CassetteEditorWidget extends JPanel
             this.tableModelB.addRow(
                     new Object[] { new CassetteTrackObject(file), file.artist, file.album, file.getTrackLengthAsString() });
         }
+        
+        this.currentCassette.getCassettePainter().invalidateCache();
     }
 }

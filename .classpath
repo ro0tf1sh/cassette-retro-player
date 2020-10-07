@@ -13,5 +13,6 @@
 	<classpathentry kind="lib" path="libs/jaudiotagger-2.2.6.jar"/>
 	<classpathentry kind="lib" path="libs/filedrop.jar"/>
 	<classpathentry combineaccessrules="false" kind="src" path="/IamdUI"/>
+	<classpathentry combineaccessrules="false" kind="src" path="/OrgJson"/>
 	<classpathentry kind="output" path="bin"/>
 </classpath>

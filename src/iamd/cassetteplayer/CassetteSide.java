@@ -10,7 +10,7 @@ import javazoom.jl.decoder.JavaLayerException;
 
 public class CassetteSide
 {
-    final private ArrayList<MP3FilePlayer> audioPlayers;
+    final private ArrayList<MP3FilePlayer> audioPlayers = new ArrayList<>();
     
     final public Side side;
     protected String headerLine, bodyText;
@@ -19,11 +19,9 @@ public class CassetteSide
 
     private int currentAudioPlayer = 0;
     
-    public CassetteSide(Side side, ArrayList<MP3FilePlayer> audioPlayers)
+    public CassetteSide(Side side)
     {
         this.side = side;
-        
-        this.audioPlayers = audioPlayers;
     }
     
     public void initialize()
@@ -54,7 +52,12 @@ public class CassetteSide
         
         this.autoWritePrintedText();
     }
-    
+
+    public ArrayList<MP3FilePlayer> getAudioPlayers()
+    {
+        return this.audioPlayers;
+    }
+
     public void autoWritePrintedText()
     {
         setPrintedText(null, null);

@@ -91,7 +91,7 @@ public class CassetteDesignDataModel
         return this.headerFont.getFamily();
     }
 
-    public void setHeaderFamily(String fontFamily)
+    public void setHeaderFontFamily(String fontFamily)
     {
         this.headerFont = new Font(fontFamily, this.headerFont.getStyle(), this.headerFont.getSize());
     }
@@ -101,7 +101,7 @@ public class CassetteDesignDataModel
         return this.bodyTextFont.getFamily();
     }
     
-    public void setBodyTextFamily(String fontFamily)
+    public void setBodyTextFontFamily(String fontFamily)
     {
         this.bodyTextFont = new Font(fontFamily, this.bodyTextFont.getStyle(), this.bodyTextFont.getSize());
     }

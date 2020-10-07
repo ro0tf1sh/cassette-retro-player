@@ -9,9 +9,9 @@ import java.awt.Point;
 import java.awt.Shape;
 import java.awt.event.ComponentAdapter;
 import java.awt.event.ComponentEvent;
+import java.awt.event.MouseAdapter;
 import java.awt.event.MouseEvent;
-import java.awt.event.MouseListener;
-import java.awt.event.MouseMotionListener;
+import java.awt.event.MouseMotionAdapter;
 import java.awt.geom.AffineTransform;
 import java.awt.geom.Area;
 import java.awt.geom.Rectangle2D;
@@ -69,7 +69,7 @@ public class CassetteLibraryWidget extends GraphicsPanel
             }
         });
         
-        this.addMouseMotionListener(new MouseMotionListener()
+        this.addMouseMotionListener(new MouseMotionAdapter()
         {
             @Override
             public void mouseMoved(MouseEvent e)
@@ -78,15 +78,9 @@ public class CassetteLibraryWidget extends GraphicsPanel
                 
                 repaint();
             }
-            
-            @Override
-            public void mouseDragged(MouseEvent e)
-            {
-                // Do nothing
-            }
         });
         
-        this.addMouseListener(new MouseListener()
+        this.addMouseListener(new MouseAdapter()
         {
             @Override
             public void mouseReleased(MouseEvent e)
@@ -95,30 +89,6 @@ public class CassetteLibraryWidget extends GraphicsPanel
                 {
                     dataModel.setCurrentCassetteIndex(e, hoverCassette);
                 }
-            }
-            
-            @Override
-            public void mousePressed(MouseEvent e)
-            {
-                // Do nothing
-            }
-            
-            @Override
-            public void mouseExited(MouseEvent e)
-            {
-                // Do nothing
-            }
-            
-            @Override
-            public void mouseEntered(MouseEvent e)
-            {
-                // Do nothing
-            }
-            
-            @Override
-            public void mouseClicked(MouseEvent e)
-            {
-                // Do nothing
             }
         });
     }
@@ -168,7 +138,7 @@ public class CassetteLibraryWidget extends GraphicsPanel
                     {
                         Shape outline = cassettes[i].paint(g2, size, tx2, cassettes[i].getCurrentSide(), 0);
                         
-                        if (outline.contains(this.currentMouseLocation))
+                        if (this.currentMouseLocation != null && outline.contains(this.currentMouseLocation))
                         {
                             this.hoverCassette = i;
                             

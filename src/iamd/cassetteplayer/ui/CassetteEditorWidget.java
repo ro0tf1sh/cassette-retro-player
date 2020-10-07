@@ -13,6 +13,7 @@ import java.awt.event.ActionEvent;
 import java.awt.event.ActionListener;
 import java.awt.event.ComponentAdapter;
 import java.awt.event.ComponentEvent;
+import java.awt.event.MouseAdapter;
 import java.awt.event.MouseEvent;
 import java.awt.event.MouseListener;
 import java.awt.geom.AffineTransform;
@@ -118,6 +119,11 @@ public class CassetteEditorWidget extends JPanel
     private TextLineEditor bodyTextEditorA = new TextLineEditor();
     private TextLineEditor bodyTextEditorB = new TextLineEditor();
     
+    private String[] fontFamilyNames = GraphicsEnvironment.getLocalGraphicsEnvironment().getAvailableFontFamilyNames();
+    private ComboBoxEditor<CassetteDesign> designComboEditor = new ComboBoxEditor<>(CassetteDesign.values());
+    private ComboBoxEditor<String> headerFontFamilyComboEditor = new ComboBoxEditor<>(fontFamilyNames);
+    private ComboBoxEditor<String> bodyTextFontFamilyComboEditor = new ComboBoxEditor<>(fontFamilyNames);
+
     private Cassette currentCassette;
 
     JPanel cassettePreviewPanel = new GraphicsPanel(PanelMovement.NO, Reverse.NO)
@@ -159,16 +165,13 @@ public class CassetteEditorWidget extends JPanel
         
         BorderListPanelGenerator generatorPainter = new BorderListPanelGenerator(BorderLayout.NORTH);
         
-        generatorPainter.add(createComboBoxEditor("Design:", this, "design", CassetteDesign.values()));
-        
+        generatorPainter.add(createComboBoxEditor(this.designComboEditor, "Design:", this, "design"));
         generatorPainter.add(createColorEditor("Case color:",  this, "caseColor"));
         generatorPainter.add(createColorEditor("Label color:", this, "labelColor"));
         generatorPainter.add(createColorEditor("Text color:",  this, "textColor"));
         generatorPainter.add(createColorEditor("Spool color:", this, "spoolColor"));
-        
-        String[] fontFamilyNames = GraphicsEnvironment.getLocalGraphicsEnvironment().getAvailableFontFamilyNames();
-        generatorPainter.add(createComboBoxEditor("Header font:", this, "headerFontFamily", fontFamilyNames));
-        generatorPainter.add(createComboBoxEditor("Text font:", this, "bodyTextFontFamily", fontFamilyNames));
+        generatorPainter.add(createComboBoxEditor(this.headerFontFamilyComboEditor, "Header font:", this, "headerFontFamily"));
+        generatorPainter.add(createComboBoxEditor(this.bodyTextFontFamilyComboEditor, "Text font:", this, "bodyTextFontFamily"));
         
         JPanel painterPanel = new JPanel(new GridLayout(1, 2));
         painterPanel.add(generatorPainter.extractPanel());
@@ -218,7 +221,7 @@ public class CassetteEditorWidget extends JPanel
         generator.add(componentWithBorder(componentWithBorder(generatorA.extractPanel(), sideABorder), new EmptyBorder(15, 15, 15, 15)));
         generator.add(componentWithBorder(componentWithBorder(generatorB.extractPanel(), sideBBorder), new EmptyBorder(15, 15, 15, 15)));
 
-        MouseListener tableMouseListener = new MouseListener()
+        MouseListener tableMouseListener = new MouseAdapter()
         {
             @Override
             public void mouseReleased(MouseEvent e)
@@ -261,26 +264,6 @@ public class CassetteEditorWidget extends JPanel
                         menu.show(e.getComponent(), e.getX(), e.getY());
                     }
                 }
-            }
-            
-            @Override
-            public void mousePressed(MouseEvent e)
-            {
-            }
-            
-            @Override
-            public void mouseExited(MouseEvent e)
-            {
-            }
-            
-            @Override
-            public void mouseEntered(MouseEvent e)
-            {
-            }
-            
-            @Override
-            public void mouseClicked(MouseEvent e)
-            {
             }
         };
         
@@ -329,7 +312,7 @@ public class CassetteEditorWidget extends JPanel
             }
         };
 
-        panel.addMouseListener(new MouseListener()
+        panel.addMouseListener(new MouseAdapter()
         {
             @Override
             public void mouseReleased(MouseEvent e)
@@ -357,26 +340,6 @@ public class CassetteEditorWidget extends JPanel
                     ErrorMessage.showErrorMessage(e1);
                 }
             }
-            
-            @Override
-            public void mousePressed(MouseEvent e)
-            {
-            }
-            
-            @Override
-            public void mouseExited(MouseEvent e)
-            {
-            }
-            
-            @Override
-            public void mouseEntered(MouseEvent e)
-            {
-            }
-            
-            @Override
-            public void mouseClicked(MouseEvent e)
-            {
-            }
         });
         
         panel.setPreferredSize(new Dimension(50, 1));
@@ -387,11 +350,10 @@ public class CassetteEditorWidget extends JPanel
         return componentWithBorder(colorPanel.extractPanel(), new EmptyBorder(2, 2, 2, 2));
     }
 
-    private <T> Component createComboBoxEditor(String label, Object object, String fieldName, T[] values)
+    private <T> Component createComboBoxEditor(ComboBoxEditor<T> comboEditor, String label, Object object, String fieldName)
     {
         JPanel messagePanel = new JPanel(new BorderLayout());
         messagePanel.add(componentWithBorder(new JLabel(label), new EmptyBorder(2, 5, 2, 5)), BorderLayout.WEST);
-        ComboBoxEditor<T> comboEditor = new ComboBoxEditor<>(values);
         comboEditor.bindValue(object, fieldName);
         comboEditor.addAttributeEditionListener(new AttributeEditorListener()
         {
@@ -441,8 +403,8 @@ public class CassetteEditorWidget extends JPanel
         cassettePainterModel.setLabelColor(this.labelColor);
         cassettePainterModel.setTextColor (this.textColor);
         cassettePainterModel.setSpoolColor(this.spoolColor);
-        cassettePainterModel.setHeaderFamily(this.headerFontFamily);
-        cassettePainterModel.setBodyTextFamily(this.bodyTextFontFamily);
+        cassettePainterModel.setHeaderFontFamily(this.headerFontFamily);
+        cassettePainterModel.setBodyTextFontFamily(this.bodyTextFontFamily);
         
         this.currentCassette.getCassetteSide(Side.A).setPrintedText(this.headerLineA, this.bodyTextA);
         this.currentCassette.getCassetteSide(Side.B).setPrintedText(this.headerLineB, this.bodyTextB);
@@ -471,6 +433,10 @@ public class CassetteEditorWidget extends JPanel
         this.bodyTextA = cassette.getCassetteSide(Side.A).getBodyText();
         this.bodyTextB = cassette.getCassetteSide(Side.B).getBodyText();
         
+        this.designComboEditor.initializeValue(this.design);
+        this.headerFontFamilyComboEditor.initializeValue(this.headerFontFamily);
+        this.bodyTextFontFamilyComboEditor.initializeValue(this.bodyTextFontFamily);
+
         this.headerLineEditorA.initializeValue(this.headerLineA);
         this.headerLineEditorB.initializeValue(this.headerLineB);
         this.bodyTextEditorA.initializeValue(this.bodyTextA);

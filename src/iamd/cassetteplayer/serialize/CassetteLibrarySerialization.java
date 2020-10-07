@@ -2,10 +2,11 @@ package iamd.cassetteplayer.serialize;
 
 import java.awt.Color;
 import java.io.File;
+import java.io.FileNotFoundException;
+import java.io.FileReader;
+import java.io.FileWriter;
 import java.io.IOException;
 import java.util.ArrayList;
-import java.util.Collection;
-
 import org.jaudiotagger.audio.exceptions.CannotReadException;
 import org.jaudiotagger.audio.exceptions.InvalidAudioFrameException;
 import org.jaudiotagger.audio.exceptions.ReadOnlyFileException;
@@ -26,6 +27,39 @@ import javazoom.jl.decoder.JavaLayerException;
 
 public class CassetteLibrarySerialization
 {
+    
+    static final private File file = new File(System.getProperty("user.home") + File.separator + ".cassettelibrary.json");
+
+    static public void open(CassetteLibraryDataModel libraryDataModel)
+    {
+        System.out.println(file);
+        
+        try (FileReader fr = new FileReader(file))
+        {
+            CassetteLibrarySerialization.fromJSON(libraryDataModel, new JSONTokener(fr));
+        }
+        catch (FileNotFoundException e1)
+        {
+            // Do nothing
+        }
+        catch (IOException e1)
+        {
+            ErrorMessage.showErrorMessage(e1);
+        }
+    }
+    
+    static public void save(CassetteLibraryDataModel libraryDataModel)
+    {
+        try (FileWriter fw = new FileWriter(file))
+        {
+            fw.write(CassetteLibrarySerialization.toJSON(libraryDataModel).toString(4));
+        }
+        catch (IOException e1)
+        {
+            ErrorMessage.showErrorMessage(e1);
+        }
+    }
+
     static private JSONObject createSide(CassetteSide cassetteSideA)
     {
         JSONArray trackList = new JSONArray();
@@ -43,7 +77,7 @@ public class CassetteLibrarySerialization
         return side;
     }
 
-    public static JSONArray toJSON(CassetteLibraryDataModel libraryDataModel)
+    static private JSONArray toJSON(CassetteLibraryDataModel libraryDataModel)
     {
         JSONArray cassettes = new JSONArray();
 
@@ -76,7 +110,7 @@ public class CassetteLibrarySerialization
         return library;
     }
 
-    public static void fromJSON(CassetteLibraryDataModel libraryDataModel, JSONTokener jsonTokener)
+    static private void fromJSON(CassetteLibraryDataModel libraryDataModel, JSONTokener jsonTokener)
     {
         JSONArray library = new JSONArray(jsonTokener);
         

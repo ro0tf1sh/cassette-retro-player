@@ -1,17 +1,9 @@
 package iamd.cassetteplayer.model;
 
 import java.awt.event.MouseEvent;
-import java.io.File;
-import java.io.FileReader;
-import java.io.FileWriter;
-import java.io.IOException;
 import java.util.ArrayList;
 
-import org.json.JSONTokener;
-
 import iamd.cassetteplayer.Cassette;
-import iamd.cassetteplayer.serialize.CassetteLibrarySerialization;
-import iamd.ui.ErrorMessage;
 
 public class CassetteLibraryDataModel
 {
@@ -73,33 +65,5 @@ public class CassetteLibraryDataModel
         
         for (Listener listener : this.listeners)
             listener.onCasseteSelected(event, this.getCurrentCassette());
-    }
-    
-    final File file = new File("c:\\tmp\\1.xml");
-
-    public void open()
-    {
-        try (FileReader fr = new FileReader(this.file))
-        {
-            CassetteLibrarySerialization.fromJSON(this, new JSONTokener(fr));
-        }
-        catch (IOException e1)
-        {
-            ErrorMessage.showErrorMessage(e1);
-        }
-    }
-    
-    public void save()
-    {
-        try (FileWriter fw = new FileWriter(this.file))
-        {
-            fw.write(CassetteLibrarySerialization.toJSON(this).toString(4));
-            
-            System.out.println(CassetteLibrarySerialization.toJSON(this));
-        }
-        catch (IOException e1)
-        {
-            ErrorMessage.showErrorMessage(e1);
-        }
     }
 }

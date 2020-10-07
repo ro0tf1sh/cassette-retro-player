@@ -29,6 +29,7 @@ import org.jaudiotagger.tag.TagException;
 import iamd.cassetteplayer.model.CassetteLibraryDataModel;
 import iamd.cassetteplayer.model.CassettePlayerDataModel;
 import iamd.cassetteplayer.model.CassettePlayerDataModel.Status;
+import iamd.cassetteplayer.serialize.CassetteLibrarySerialization;
 import iamd.cassetteplayer.ui.CassetteEditorWidget;
 import iamd.cassetteplayer.ui.CassettePlayerButtonWidget;
 import iamd.cassetteplayer.ui.CassettePlayerWidget;
@@ -369,7 +370,7 @@ public class Main
             }
         });
         
-        libraryDataModel.open();
+        CassetteLibrarySerialization.open(libraryDataModel);
         
         main.selectPanel(CardPanels.LIBRARY);
         
@@ -386,7 +387,7 @@ public class Main
             @Override
             public void windowClosing(WindowEvent e)
             {
-                libraryDataModel.save();
+                CassetteLibrarySerialization.save(libraryDataModel);
             }
         });
     }

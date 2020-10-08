@@ -5,10 +5,10 @@ import java.awt.Color;
 import java.awt.Component;
 import java.awt.Dimension;
 import java.awt.Font;
-import java.awt.Graphics;
 import java.awt.Graphics2D;
 import java.awt.GraphicsEnvironment;
 import java.awt.GridLayout;
+import java.awt.ScrollPane;
 import java.awt.event.ActionEvent;
 import java.awt.event.ActionListener;
 import java.awt.event.ComponentAdapter;
@@ -24,7 +24,6 @@ import java.util.ArrayList;
 import java.util.Arrays;
 
 import javax.swing.JButton;
-import javax.swing.JColorChooser;
 import javax.swing.JComponent;
 import javax.swing.JLabel;
 import javax.swing.JMenuItem;
@@ -34,7 +33,6 @@ import javax.swing.JScrollPane;
 import javax.swing.JTable;
 import javax.swing.border.Border;
 import javax.swing.border.EmptyBorder;
-import javax.swing.border.EtchedBorder;
 import javax.swing.border.LineBorder;
 import javax.swing.border.TitledBorder;
 import javax.swing.table.DefaultTableModel;
@@ -48,6 +46,7 @@ import iamd.cassetteplayer.Cassette.Side;
 import iamd.cassetteplayer.audio.MP3FilePlayer;
 import iamd.ui.AttributeEditorListener;
 import iamd.ui.BorderListPanelGenerator;
+import iamd.ui.ColorEditor;
 import iamd.ui.ComboBoxEditor;
 import iamd.ui.ErrorMessage;
 import iamd.ui.GraphicsPanel;
@@ -119,6 +118,11 @@ public class CassetteEditorWidget extends JPanel
     private TextLineEditor bodyTextEditorA = new TextLineEditor();
     private TextLineEditor bodyTextEditorB = new TextLineEditor();
     
+    private ColorEditor caseColorEditor = new ColorEditor(this.getParent());
+    private ColorEditor labelColorEditor = new ColorEditor(this.getParent());
+    private ColorEditor textColorEditor = new ColorEditor(this.getParent());
+    private ColorEditor spoolColorEditor = new ColorEditor(this.getParent());
+
     private String[] fontFamilyNames = GraphicsEnvironment.getLocalGraphicsEnvironment().getAvailableFontFamilyNames();
     private ComboBoxEditor<CassetteDesign> designComboEditor = new ComboBoxEditor<>(CassetteDesign.values());
     private ComboBoxEditor<String> headerFontFamilyComboEditor = new ComboBoxEditor<>(fontFamilyNames);
@@ -166,10 +170,10 @@ public class CassetteEditorWidget extends JPanel
         BorderListPanelGenerator generatorPainter = new BorderListPanelGenerator(BorderLayout.NORTH);
         
         generatorPainter.add(createComboBoxEditor(this.designComboEditor, "Design:", this, "design"));
-        generatorPainter.add(createColorEditor("Case color:",  this, "caseColor"));
-        generatorPainter.add(createColorEditor("Label color:", this, "labelColor"));
-        generatorPainter.add(createColorEditor("Text color:",  this, "textColor"));
-        generatorPainter.add(createColorEditor("Spool color:", this, "spoolColor"));
+        generatorPainter.add(createColorEditor(this.caseColorEditor, "Case color:",  this, "caseColor"));
+        generatorPainter.add(createColorEditor(this.labelColorEditor, "Label color:", this, "labelColor"));
+        generatorPainter.add(createColorEditor(this.textColorEditor, "Text color:",  this, "textColor"));
+        generatorPainter.add(createColorEditor(this.spoolColorEditor, "Spool color:", this, "spoolColor"));
         generatorPainter.add(createComboBoxEditor(this.headerFontFamilyComboEditor, "Header font:", this, "headerFontFamily"));
         generatorPainter.add(createComboBoxEditor(this.bodyTextFontFamilyComboEditor, "Text font:", this, "bodyTextFontFamily"));
         
@@ -289,64 +293,18 @@ public class CassetteEditorWidget extends JPanel
         JPanel bottomPanel = new JPanel(new GridLayout(1, 2));
         bottomPanel.add(returnToLibraryButton);
         
-        this.add(new JScrollPane(generator.extractPanel()));
+        this.add(new JScrollPane(generator.extractPanel(), 
+                JScrollPane.VERTICAL_SCROLLBAR_AS_NEEDED, 
+                JScrollPane.HORIZONTAL_SCROLLBAR_NEVER));
         this.add(bottomPanel, BorderLayout.SOUTH);
     }
 
-    private Component createColorEditor(String label, Object o, String fieldName)
+    private Component createColorEditor(ColorEditor colorEditor, String label, Object o, String fieldName)
     {
-        JPanel panel = new JPanel()
-        {
-            public void paint(Graphics g)
-            {
-                try
-                {
-                    g.setColor((Color) o.getClass().getField(fieldName).get(o));
-                    g.fillRect(0, 0, this.getWidth(), this.getHeight());
-                }
-                catch (IllegalArgumentException | IllegalAccessException
-                        | NoSuchFieldException | SecurityException e1)
-                {
-                    ErrorMessage.showErrorMessage(e1);
-                }
-            }
-        };
-
-        panel.addMouseListener(new MouseAdapter()
-        {
-            @Override
-            public void mouseReleased(MouseEvent e)
-            {
-                try
-                {
-                    Field colorField = o.getClass().getField(fieldName);
-                    
-                    Color initialColor = (Color) colorField.get(o);
-                    
-                    Color newColor = JColorChooser.showDialog(CassetteEditorWidget.this.getParent(), "Select color", initialColor);
-                    
-                    if (newColor != null)
-                    {
-                        colorField.set(o, newColor);
-                    
-                        panel.repaint();
-                    
-                        updateCassette();
-                    }
-                }
-                catch (IllegalArgumentException | IllegalAccessException
-                        | NoSuchFieldException | SecurityException e1)
-                {
-                    ErrorMessage.showErrorMessage(e1);
-                }
-            }
-        });
-        
-        panel.setPreferredSize(new Dimension(50, 1));
-        
+        colorEditor.bindValue(o, fieldName);
         BorderListPanelGenerator colorPanel = new BorderListPanelGenerator(BorderLayout.WEST);
         colorPanel.add(componentWithBorder(new JLabel(label), new EmptyBorder(2, 5, 2, 5)));
-        colorPanel.add(componentWithBorder(panel, new EtchedBorder()));
+        colorPanel.add(colorEditor);
         return componentWithBorder(colorPanel.extractPanel(), new EmptyBorder(2, 2, 2, 2));
     }
 
@@ -437,6 +395,11 @@ public class CassetteEditorWidget extends JPanel
         this.headerFontFamilyComboEditor.initializeValue(this.headerFontFamily);
         this.bodyTextFontFamilyComboEditor.initializeValue(this.bodyTextFontFamily);
 
+        this.caseColorEditor.initializeValue(this.caseColor);
+        this.labelColorEditor.initializeValue(this.labelColor);
+        this.textColorEditor.initializeValue(this.textColor);
+        this.spoolColorEditor.initializeValue(this.spoolColor);
+        
         this.headerLineEditorA.initializeValue(this.headerLineA);
         this.headerLineEditorB.initializeValue(this.headerLineB);
         this.bodyTextEditorA.initializeValue(this.bodyTextA);

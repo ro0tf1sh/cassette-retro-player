@@ -27,7 +27,6 @@ import javazoom.jl.decoder.JavaLayerException;
 
 public class CassetteLibrarySerialization
 {
-    
     static final private File file = new File(System.getProperty("user.home") + File.separator + ".cassettelibrary.json");
 
     static public void open(CassetteLibraryDataModel libraryDataModel)

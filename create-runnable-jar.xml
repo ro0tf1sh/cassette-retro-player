@@ -6,6 +6,10 @@
     <property name="dir.buildfile" value="."/>
     <property name="dir.workspace" value="${dir.buildfile}/.."/>
     <property name="dir.jarfile" value="${dir.buildfile}/dist"/>
+	<property name="dir.jsmooth" value="C:/Program Files (x86)/JSmooth 0.9.9-7"/>
+	<taskdef name="jsmoothgen"
+		classname="net.charabia.jsmoothgen.ant.JSmoothGen"
+		classpath="${dir.jsmooth}/lib/jsmoothgen-ant.jar"/>
     <target name="create_run_jar">
         <jar destfile="${dir.jarfile}/CassetteRetroPlayer.jar">
             <manifest>
@@ -27,6 +31,8 @@
             <zipfileset dir="${dir.buildfile}/libs" includes="jaudiotagger-2.2.6.jar"/>
             <zipfileset dir="${dir.buildfile}/libs" includes="filedrop.jar"/>
             <fileset dir="${dir.workspace}/IamdUI/bin"/>
+            <fileset dir="${dir.workspace}/OrgJson/bin"/>
         </jar>
+		<jsmoothgen project="jar2exe.jsmooth" skeletonroot="${dir.jsmooth}/skeletons"/>
     </target>
 </project>

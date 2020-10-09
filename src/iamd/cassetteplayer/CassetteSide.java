@@ -58,6 +58,19 @@ public class CassetteSide
         return this.audioPlayers;
     }
 
+    public ArrayList<MP3FilePlayer> getAudioPlayersWithNoNoise()
+    {
+        ArrayList<MP3FilePlayer> audioPlayersCopy = new ArrayList<>();
+
+        for (MP3FilePlayer audioPlayer : this.audioPlayers)
+        {
+            if (audioPlayer.file != null)
+                audioPlayersCopy.add(audioPlayer);
+        }
+        
+        return audioPlayersCopy;
+    }
+
     public void autoWritePrintedText()
     {
         setPrintedText(null, null);

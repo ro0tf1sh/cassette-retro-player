@@ -144,7 +144,7 @@ public class Main
                         @Override
                         public void actionPerformed(ActionEvent e)
                         {
-                            main.editorWidget.setCassete(cassette);
+                            main.editorWidget.setCassette(cassette);
                             
                             main.selectPanel(CardPanels.EDITOR);
                         }

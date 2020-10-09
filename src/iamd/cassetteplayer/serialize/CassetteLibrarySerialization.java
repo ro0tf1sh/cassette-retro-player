@@ -119,7 +119,16 @@ public class CassetteLibrarySerialization
 
     static private void fromJSON(CassetteLibraryDataModel libraryDataModel, JSONTokener jsonTokener)
     {
-        JSONArray library = new JSONArray(jsonTokener);
+        JSONArray library;
+        
+        try
+        {
+            library = new JSONArray(jsonTokener);
+        }
+        catch(JSONException e)
+        {
+            return;
+        }
         
         JSONObject directory = library.optJSONObject(0);
         

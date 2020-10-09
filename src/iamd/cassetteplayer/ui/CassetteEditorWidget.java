@@ -17,6 +17,7 @@ import java.awt.event.MouseEvent;
 import java.awt.event.MouseListener;
 import java.awt.geom.AffineTransform;
 import java.awt.geom.Rectangle2D;
+import java.io.File;
 import java.io.IOException;
 import java.lang.reflect.Field;
 import java.util.ArrayList;
@@ -36,6 +37,11 @@ import javax.swing.border.LineBorder;
 import javax.swing.border.TitledBorder;
 import javax.swing.table.DefaultTableModel;
 
+import org.jaudiotagger.audio.exceptions.CannotReadException;
+import org.jaudiotagger.audio.exceptions.InvalidAudioFrameException;
+import org.jaudiotagger.audio.exceptions.ReadOnlyFileException;
+import org.jaudiotagger.tag.TagException;
+
 import iamd.cassetteplayer.Cassette;
 import iamd.cassetteplayer.CassetteDesign;
 import iamd.cassetteplayer.model.CassetteLibraryDataModel;
@@ -52,6 +58,8 @@ import iamd.ui.GraphicsPanel;
 import iamd.ui.GraphicsPanel.PanelMovement;
 import iamd.ui.GraphicsPanel.Reverse;
 import iamd.ui.TextLineEditor;
+import javazoom.jl.decoder.JavaLayerException;
+import net.iharder.dnd.FileDrop;
 
 @SuppressWarnings("serial")
 public class CassetteEditorWidget extends JPanel
@@ -257,8 +265,78 @@ public class CassetteEditorWidget extends JPanel
                     {
                         JPopupMenu menu = new JPopupMenu();
                         
-                        JMenuItem openFileLocationMenuItem = new JMenuItem("Open file location...");
+                        JMenuItem moveUpMenuItem = new JMenuItem("Move up");
+                        moveUpMenuItem.setEnabled(row > 0 || table == tableB);
+                        moveUpMenuItem.addActionListener(new ActionListener()
+                        {
+                            @Override
+                            public void actionPerformed(ActionEvent e)
+                            {
+                                try
+                                {
+                                    currentCassette.moveTrackUp(table == tableA ? Side.A : Side.B, row);
+                                }
+                                catch (IOException | JavaLayerException
+                                        | CannotReadException | TagException
+                                        | ReadOnlyFileException
+                                        | InvalidAudioFrameException e1)
+                                {
+                                    ErrorMessage.showErrorMessage(e1);
+                                }
+                                
+                                CassetteEditorWidget.this.setCassette(currentCassette);
+                            }
+                        });
+                        menu.add(moveUpMenuItem);
+
+                        JMenuItem moveDownMenuItem = new JMenuItem("Move down");
+                        moveDownMenuItem.setEnabled(row < table.getRowCount() || table == tableA);
+                        moveDownMenuItem.addActionListener(new ActionListener()
+                        {
+                            @Override
+                            public void actionPerformed(ActionEvent e)
+                            {
+                                try
+                                {
+                                    currentCassette.moveTrackDown(table == tableA ? Side.A : Side.B, row);
+                                }
+                                catch (IOException | JavaLayerException
+                                        | CannotReadException | TagException
+                                        | ReadOnlyFileException
+                                        | InvalidAudioFrameException e1)
+                                {
+                                    ErrorMessage.showErrorMessage(e1);
+                                }
+                                
+                                CassetteEditorWidget.this.setCassette(currentCassette);
+                            }
+                        });
+                        menu.add(moveDownMenuItem);
                         
+                        JMenuItem removeMenuItem = new JMenuItem("Remove");
+                        removeMenuItem.addActionListener(new ActionListener()
+                        {
+                            @Override
+                            public void actionPerformed(ActionEvent e)
+                            {
+                                try
+                                {
+                                    currentCassette.removeTrack(table == tableA ? Side.A : Side.B, row);
+                                }
+                                catch (IOException | JavaLayerException
+                                        | CannotReadException | TagException
+                                        | ReadOnlyFileException
+                                        | InvalidAudioFrameException e1)
+                                {
+                                    ErrorMessage.showErrorMessage(e1);
+                                }
+                                
+                                CassetteEditorWidget.this.setCassette(currentCassette);
+                            }
+                        });
+                        menu.add(removeMenuItem);
+                        
+                        JMenuItem openFileLocationMenuItem = new JMenuItem("Open file location...");
                         openFileLocationMenuItem.addActionListener(new ActionListener()
                         {
                             @Override
@@ -276,8 +354,8 @@ public class CassetteEditorWidget extends JPanel
                                 }
                             }
                         });
-                        
                         menu.add(openFileLocationMenuItem);
+
                         menu.show(e.getComponent(), e.getX(), e.getY());
                     }
                 }
@@ -286,6 +364,46 @@ public class CassetteEditorWidget extends JPanel
         
         tableA.addMouseListener(tableMouseListener);
         tableB.addMouseListener(tableMouseListener);
+        
+        new FileDrop(tableA, new FileDrop.Listener()
+        {
+            @Override
+            public void filesDropped(File[] files)
+            {
+                try
+                {
+                    currentCassette.addTracks(Side.A, files);
+                }
+                catch (IOException | JavaLayerException | CannotReadException
+                        | TagException | ReadOnlyFileException
+                        | InvalidAudioFrameException e1)
+                {
+                    ErrorMessage.showErrorMessage(e1);
+                }
+                
+                setCassette(currentCassette);
+            }
+        });
+        
+        new FileDrop(tableB, new FileDrop.Listener()
+        {
+            @Override
+            public void filesDropped(File[] files)
+            {
+                try
+                {
+                    currentCassette.addTracks(Side.B, files);
+                }
+                catch (IOException | JavaLayerException | CannotReadException
+                        | TagException | ReadOnlyFileException
+                        | InvalidAudioFrameException e1)
+                {
+                    ErrorMessage.showErrorMessage(e1);
+                }
+                
+                setCassette(currentCassette);
+            }
+        });
         
         JButton returnToLibraryButton = new JButton("Return to library");
         returnToLibraryButton.addActionListener(new ActionListener()
@@ -414,7 +532,7 @@ public class CassetteEditorWidget extends JPanel
         this.cassettePreviewPanel.repaint();
     }
 
-    public void setCassete(Cassette cassette)
+    public void setCassette(Cassette cassette)
     {
         this.currentCassette = cassette;
         
@@ -457,25 +575,59 @@ public class CassetteEditorWidget extends JPanel
     
         while (this.tableModelB.getRowCount() > 0)
             this.tableModelB.removeRow(0);
-    
+        
+        double totalTrackLengthA = 0;
+        double totalNoiseLengthA = 0;
+        
         for (MP3FilePlayer file : Arrays.asList(cassette.getCassetteSide(Side.A).getAllAudioPlayers()))
         {
             if (file.file == null)
-                break;
-            
-            this.tableModelA.addRow(
-                    new Object[] { new CassetteTrackObject(file), file.artist, file.album, file.getTrackLengthAsString() });
+            {
+                totalNoiseLengthA += file.getTrackLength();
+            }
+            else
+            {
+                totalTrackLengthA += file.getTrackLength();
+                
+                if (totalNoiseLengthA > 0)
+                    throw new AssertionError();
+                
+                this.tableModelA.addRow(
+                        new Object[] { new CassetteTrackObject(file), file.artist, file.album, file.getTrackLengthAsString() });
+            }
         }
-
+        
+        double totalNoiseLengthB = 0;
+        double totalTrackLengthB = 0;
+        
         for (MP3FilePlayer file : Arrays.asList(cassette.getCassetteSide(Side.B).getAllAudioPlayers()))
         {
             if (file.file == null)
-                break;
-            
-            this.tableModelB.addRow(
-                    new Object[] { new CassetteTrackObject(file), file.artist, file.album, file.getTrackLengthAsString() });
+            {
+                totalNoiseLengthB += file.getTrackLength();
+            }
+            else
+            {
+                totalTrackLengthB += file.getTrackLength();
+                
+                if (totalNoiseLengthB > 0)
+                    throw new AssertionError();
+                
+                this.tableModelB.addRow(
+                        new Object[] { new CassetteTrackObject(file), file.artist, file.album, file.getTrackLengthAsString() });
+            }
         }
         
+        System.out.println(totalNoiseLengthA + ":" + totalNoiseLengthB + " / " + totalTrackLengthA + ":" + totalTrackLengthB + " / " + 
+                (totalNoiseLengthA + totalTrackLengthA) + " / " +
+                ((totalNoiseLengthA + totalTrackLengthA) - (totalNoiseLengthB + totalTrackLengthB)));
+        
+        if (totalNoiseLengthA > 0 && totalNoiseLengthB > 0)
+            throw new AssertionError();
+        
+        if (this.currentCassette.getCassetteSide(Side.A).getTotalFrameCount() != this.currentCassette.getCassetteSide(Side.B).getTotalFrameCount())
+            throw new AssertionError();
+
         this.currentCassette.invalidateCache();
     }
 }

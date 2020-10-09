@@ -10,6 +10,8 @@ import java.io.IOException;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.LinkedList;
+import java.util.function.Predicate;
+
 import org.jaudiotagger.audio.exceptions.CannotReadException;
 import org.jaudiotagger.audio.exceptions.InvalidAudioFrameException;
 import org.jaudiotagger.audio.exceptions.ReadOnlyFileException;
@@ -83,6 +85,18 @@ public class Cassette
         CassetteSide sideA = this.getCassetteSide(Side.A);
         CassetteSide sideB = this.getCassetteSide(Side.B);
 
+        Predicate<MP3FilePlayer> noiseSelector = new Predicate<MP3FilePlayer>()
+        {
+            @Override
+            public boolean test(MP3FilePlayer t)
+            {
+                return t.file == null;
+            }
+        };
+        
+        sideA.getAudioPlayers().removeIf(noiseSelector);
+        sideB.getAudioPlayers().removeIf(noiseSelector);
+        
         int sideASideBFrameDiff = sideA.getTotalFrameCount() - sideB.getTotalFrameCount();
         
         while (sideASideBFrameDiff < 0)
@@ -205,5 +219,72 @@ public class Cassette
     public void invalidateCache()
     {
         this.cassettePainter.invalidateCache();
+    }
+
+    public void moveTrackUp(Side side, int index) throws IOException, JavaLayerException, CannotReadException, TagException, ReadOnlyFileException, InvalidAudioFrameException
+    {
+        if (index <= 0)
+        {
+            ArrayList<MP3FilePlayer> audioPlayersBWithNoNoise = this.getCassetteSide(side.reverse()).getAudioPlayersWithNoNoise();
+            
+            ArrayList<MP3FilePlayer> audioPlayersA = this.getCassetteSide(side).getAudioPlayers();
+            ArrayList<MP3FilePlayer> audioPlayersB = this.getCassetteSide(side.reverse()).getAudioPlayers();
+
+            audioPlayersB.add(audioPlayersBWithNoNoise.size() - 1, audioPlayersA.remove(0));
+
+            this.initialize();
+        }
+        else
+        {
+            ArrayList<MP3FilePlayer> audioPlayersAWithNoNoise = this.getCassetteSide(side).getAudioPlayersWithNoNoise();
+
+            if (index < audioPlayersAWithNoNoise.size())
+            {
+                ArrayList<MP3FilePlayer> audioPlayersA = this.getCassetteSide(side).getAudioPlayers();
+                
+                audioPlayersA.add(index - 1, audioPlayersA.remove(index));
+            }
+        }
+    }
+
+    public void moveTrackDown(Side side, int index) throws IOException, JavaLayerException, CannotReadException, TagException, ReadOnlyFileException, InvalidAudioFrameException
+    {
+        ArrayList<MP3FilePlayer> audioPlayersAWithNoNoise = this.getCassetteSide(side).getAudioPlayersWithNoNoise();
+
+        if (index >= audioPlayersAWithNoNoise.size())
+        {
+            ArrayList<MP3FilePlayer> audioPlayersA = this.getCassetteSide(side).getAudioPlayers();
+            ArrayList<MP3FilePlayer> audioPlayersB = this.getCassetteSide(side.reverse()).getAudioPlayers();
+
+            audioPlayersB.add(0, audioPlayersA.remove(audioPlayersAWithNoNoise.size() - 1));
+            
+            this.initialize();
+        }
+        else if (index >= 0)
+        {
+            moveTrackUp(side, index + 1);
+        } 
+    }
+
+    public void addTracks(Side side, File[] files) throws FileNotFoundException, IOException, JavaLayerException, CannotReadException, TagException, ReadOnlyFileException, InvalidAudioFrameException
+    {
+        ArrayList<MP3FilePlayer> audioPlayersA = this.getCassetteSide(side).getAudioPlayers();
+        
+        for (File file : files)
+        {
+            audioPlayersA.add(MP3FilePlayer.createFromFile(file));
+        }
+        
+        this.initialize();
+    }
+
+    public void removeTrack(Side side, int index) throws IOException, JavaLayerException, CannotReadException, TagException, ReadOnlyFileException, InvalidAudioFrameException
+    {
+        if (index >= 0 && index < this.getCassetteSide(side).getAudioPlayers().size())
+        {
+            this.getCassetteSide(side).getAudioPlayers().remove(index);
+            
+            this.initialize();
+        }
     }
 }

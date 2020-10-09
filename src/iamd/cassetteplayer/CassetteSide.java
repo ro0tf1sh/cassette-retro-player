@@ -302,4 +302,14 @@ public class CassetteSide
             frame -= audioPlayer.getTotalFrameCount();
         }
     }
+
+    public int getDurationAsSecs()
+    {
+        double totalLength = 0;
+        
+        for (MP3FilePlayer player : this.getAllAudioPlayers())
+            totalLength += player.getTrackLength();
+        
+        return (int) Math.round(totalLength);
+    }
 }

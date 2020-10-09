@@ -35,6 +35,8 @@ public enum CassetteDesign
 
             paintQuality(g2, tx2, lateralDecentering * w / 100, 52 * h / 100, cassetteSide, dataModel);
 
+            paintDuration(g2, tx2, w / 2, 90 * h / 100, cassetteSide, dataModel);
+            
             paintHeaderAndBodyText(g2, tx2, w, cassetteSide, dataModel);
         }
     }),
@@ -80,6 +82,8 @@ public enum CassetteDesign
 
             paintQuality(g2, tx2, lateralDecentering * w / 100, 85 * h / 100, cassetteSide, dataModel);
 
+            paintDuration(g2, tx2, (100 - lateralDecentering) * w / 100, 90 * h / 100, cassetteSide, dataModel);
+            
             paintHeaderAndBodyText(g2, tx2, w, cassetteSide, dataModel);
         }
     });
@@ -118,9 +122,11 @@ public enum CassetteDesign
                 
                 int row = 0;
                 
-                for (String line : trimStringWidth(maxStringWidth, 2, fm, cassetteSide.getBodyText()))
+                ArrayList<String> lines = trimStringWidth(maxStringWidth, 2, fm, cassetteSide.getBodyText());
+                
+                for (String line : lines)
                 {
-                    g2.drawString(line, (int) - fm.stringWidth(line) / 2, 65 + 25 * row);
+                    g2.drawString(line, (int) - fm.stringWidth(line) / 2, 65 + (lines.size() == 1 ? 10 : 0) + 25 * row);
                     
                     row ++;
                 }
@@ -196,7 +202,35 @@ public enum CassetteDesign
                 i ++;
             }
         }
+    }     
+
+    static private void paintDuration(Graphics2D g2, AffineTransform tx2,
+            double x, double y, CassetteSide cassetteSide, CassetteDesignDataModel dataModel)
+    {
+        g2.setColor(dataModel.getTextColor());
+        
+        try (ScopedAffineTransform sat = new ScopedAffineTransform(g2))
+        {
+            g2.transform(tx2);
+            g2.translate(x, y);
+            g2.setFont(dataModel.getDetailsFont());
+            
+            FontMetrics fm = g2.getFontMetrics(dataModel.getDetailsFont());
+            
+            String[] messages = new String[] { "2 x " + (cassetteSide.getDurationAsSecs() / 60) + " min." };
+            
+            int i = 0;
+            
+            for (String line : messages)
+            {
+                if (line != null)
+                    g2.drawString(line, - fm.stringWidth(line) / 2, 20 * i);
+                
+                i ++;
+            }
+        }
     }
+    
     static private ArrayList<String> trimStringWidth(int maxWidth, int numRows, FontMetrics fm, String text)
     {
         String firstLine = text;

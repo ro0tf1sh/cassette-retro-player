@@ -175,7 +175,7 @@ public class CassetteLibraryWidget extends GraphicsPanel
                             g2.drawString(message2, - g2.getFontMetrics().stringWidth(message2) / 2, 50);
                         }
                         
-                        float scale = Math.min(1.f, (float) tx2.getScaleX());
+                        float scale = Math.max(.001f, (float) tx2.getScaleX());
                         
                         g2.setStroke(new BasicStroke(10f * scale, BasicStroke.CAP_SQUARE, BasicStroke.JOIN_MITER, 10.0f, 
                                 new float[] { 50.f * scale, 50.f * scale }, 20.0f));

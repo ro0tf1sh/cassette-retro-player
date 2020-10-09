@@ -57,9 +57,9 @@ public class Main
 
         CassetteLibraryDataModel libraryDataModel = new CassetteLibraryDataModel();
 
-        CassettePlayerDataModel cassetteDataModel = new CassettePlayerDataModel();
+        CassettePlayerDataModel playerDataModel = new CassettePlayerDataModel();
         
-        MainWindow main = new MainWindow(libraryDataModel, cassetteDataModel);
+        MainWindow main = new MainWindow(libraryDataModel, playerDataModel);
 
         new FileDrop(main.libraryWidget, new FileDrop.Listener()
         {
@@ -68,7 +68,7 @@ public class Main
             {
                 try
                 {
-                    cassetteDataModel.setStatus(CassettePlayerDataModel.Status.STOP);
+                    playerDataModel.setStatus(CassettePlayerDataModel.Status.STOP);
                     
                     Cassette currentCassette = libraryDataModel.getCurrentCassette();
                     
@@ -184,7 +184,7 @@ public class Main
                     if (currentCassette == null)
                         return;
                     
-                    if (cassetteDataModel.getStatus() == CassettePlayerDataModel.Status.FFWD)
+                    if (playerDataModel.getStatus() == CassettePlayerDataModel.Status.FFWD)
                     {
                         for (int i = 0; i < 20; i ++)
                         {
@@ -196,7 +196,7 @@ public class Main
                             }
                         }
                     }
-                    else if (cassetteDataModel.getStatus() == CassettePlayerDataModel.Status.RWND)
+                    else if (playerDataModel.getStatus() == CassettePlayerDataModel.Status.RWND)
                     {
                         for (int i = 0; i < 20; i ++)
                         {
@@ -223,7 +223,7 @@ public class Main
             {
                 main.playerButtonWidget.playClick();
                 
-                cassetteDataModel.setStatus(Status.STOP);
+                playerDataModel.setStatus(Status.STOP);
                 
                 main.playerButtonWidget.popAllButtons();
             }
@@ -242,7 +242,7 @@ public class Main
                         
                         currentCassette.debug();
                         
-                        cassetteDataModel.setStatus(status);
+                        playerDataModel.setStatus(status);
                         
                         if (status == CassettePlayerDataModel.Status.PLAY)
                             currentCassette.play();
@@ -280,7 +280,7 @@ public class Main
                 {
                     Cassette currentCassette = libraryDataModel.getCurrentCassette();
                     
-                    if (cassetteDataModel.getStatus() == Status.STOP)
+                    if (playerDataModel.getStatus() == Status.STOP)
                     {
                         JToggleButton button = main.playerButtonWidget.getPressedButton();
                         
@@ -291,7 +291,7 @@ public class Main
                     }
                     else
                     {
-                        cassetteDataModel.setStatus(Status.STOP);
+                        playerDataModel.setStatus(Status.STOP);
                         
                         currentCassette.stop();
                         
@@ -311,7 +311,7 @@ public class Main
                 {
                     Cassette currentCassette = libraryDataModel.getCurrentCassette();
                     
-                    cassetteDataModel.setStatus(Status.STOP);
+                    playerDataModel.setStatus(Status.STOP);
                     
                     currentCassette.stop();
                     
@@ -343,7 +343,7 @@ public class Main
                 {
                     Cassette currentCassette = libraryDataModel.getCurrentCassette();
                     
-                    cassetteDataModel.setStatus(Status.STOP);
+                    playerDataModel.setStatus(Status.STOP);
                     
                     currentCassette.stop();
                     

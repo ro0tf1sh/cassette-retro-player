@@ -16,6 +16,7 @@ import javax.sound.sampled.AudioSystem;
 import javax.sound.sampled.Clip;
 import javax.swing.ButtonGroup;
 import javax.swing.ImageIcon;
+import javax.swing.JButton;
 import javax.swing.JPanel;
 import javax.swing.JToggleButton;
 
@@ -63,7 +64,7 @@ public class CassettePlayerButtonWidget extends JPanel
         }
     }    
 
-    public CassettePlayerButtonWidget() throws IOException
+    public CassettePlayerButtonWidget(CassettePlayerDataModel playerDataModel) throws IOException
     {
         this.setLayout(new GridLayout(1, 7));
         
@@ -74,7 +75,7 @@ public class CassettePlayerButtonWidget extends JPanel
         buttonGroup.add(this.invisibleStopButton);
         
         BufferedImage ejectIcon = ImageIO.read(Main.class.getResourceAsStream("buttons/eject.png"));
-        JToggleButton ejectButton = new JToggleButton(new ImageIcon(ejectIcon.getScaledInstance(32, 32, Image.SCALE_SMOOTH)));
+        JButton ejectButton = new JButton(new ImageIcon(ejectIcon.getScaledInstance(32, 32, Image.SCALE_SMOOTH)));
         ejectButton.setToolTipText("EJECT - Go to library");
         ejectButton.setFocusable(false);
         this.add(ejectButton);
@@ -94,7 +95,8 @@ public class CassettePlayerButtonWidget extends JPanel
                 @Override
                 public void actionPerformed(ActionEvent e)
                 {
-                    playClick();
+                    if (status != playerDataModel.getStatus())
+                        playClick();
                     
                     for (Listener listener : listeners)
                         listener.onButtonClicked(status);
@@ -121,7 +123,7 @@ public class CassettePlayerButtonWidget extends JPanel
         });
         
         BufferedImage reverseIcon = ImageIO.read(Main.class.getResourceAsStream("buttons/reverse.png"));
-        JToggleButton reverseButton = new JToggleButton(new ImageIcon(reverseIcon.getScaledInstance(32, 32, Image.SCALE_SMOOTH)));
+        JButton reverseButton = new JButton(new ImageIcon(reverseIcon.getScaledInstance(32, 32, Image.SCALE_SMOOTH)));
         reverseButton.setToolTipText("REVERSE");
         reverseButton.setFocusable(false);
         this.add(reverseButton);
@@ -166,7 +168,10 @@ public class CassettePlayerButtonWidget extends JPanel
     public void playClick()
     {
         if (this.clip != null)
+        {
+            this.clip.setFramePosition(0);
             this.clip.start();
+        }
     }
     
     public void popAllButtons()

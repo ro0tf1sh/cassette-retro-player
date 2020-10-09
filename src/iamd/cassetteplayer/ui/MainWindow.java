@@ -18,20 +18,18 @@ public class MainWindow extends JPanel
     }
 
     final public CassetteLibraryWidget libraryWidget;
-    
     final public CassettePlayerWidget playerWidget;
-
     final public CassetteEditorWidget editorWidget;
-    
-    final public CassettePlayerButtonWidget playerButtonWidget = new CassettePlayerButtonWidget();
+    final public CassettePlayerButtonWidget playerButtonWidget;
 
-    public MainWindow(CassetteLibraryDataModel libraryDataModel, CassettePlayerDataModel cassetteDataModel) throws IOException
+    public MainWindow(CassetteLibraryDataModel libraryDataModel, CassettePlayerDataModel playerDataModel) throws IOException
     {
         super(new CardLayout());
 
         this.libraryWidget = new CassetteLibraryWidget(libraryDataModel);
-        this.playerWidget = new CassettePlayerWidget(libraryDataModel, cassetteDataModel);
+        this.playerWidget = new CassettePlayerWidget(libraryDataModel, playerDataModel);
         this.editorWidget = new CassetteEditorWidget(libraryDataModel);
+        this.playerButtonWidget = new CassettePlayerButtonWidget(playerDataModel);
 
         JPanel playerPanel = new JPanel(new BorderLayout());
         playerPanel.add(this.playerWidget);

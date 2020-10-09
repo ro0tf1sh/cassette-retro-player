@@ -108,14 +108,14 @@ public class Cassette
         return this.sides[side.ordinal()];
     }
     
-    public CassetteSide getCurrentCassetteSide()
-    {
-        return this.getCassetteSide(this.currentSide);
-    }
-    
     public Side getCurrentSide()
     {
         return this.currentSide;
+    }
+    
+    public CassetteSide getCurrentCassetteSide()
+    {
+        return this.getCassetteSide(this.currentSide);
     }
     
     public int getTotalFrameCount()
@@ -174,6 +174,12 @@ public class Cassette
             frame = this.getTotalFrameCount();
         
         this.setCurrentFrame(frame);
+    }
+
+    public void setCurrentSide(Side side) throws IOException, InterruptedException
+    {
+        if (this.currentSide != side)
+            reverse();
     }
 
     public void reverse() throws IOException, InterruptedException

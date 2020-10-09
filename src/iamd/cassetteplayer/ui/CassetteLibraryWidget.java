@@ -112,8 +112,7 @@ public class CassetteLibraryWidget extends GraphicsPanel
     @Override
     protected void paint(Graphics2D g2, AffineTransform tx2, Dimension size)
     {
-        g2.setColor(new Color(0x98fb98));
-        g2.fillRect(0, 0, size.width, size.height);
+        RetroPainter.paintBackground(g2, size);
         
         this.hoverCassette = -1;
         
@@ -176,6 +175,10 @@ public class CassetteLibraryWidget extends GraphicsPanel
                             g2.drawString(message2, - g2.getFontMetrics().stringWidth(message2) / 2, 50);
                         }
                         
+                        float scale = Math.min(1.f, (float) tx2.getScaleX());
+                        
+                        g2.setStroke(new BasicStroke(10f * scale, BasicStroke.CAP_SQUARE, BasicStroke.JOIN_MITER, 10.0f, 
+                                new float[] { 50.f * scale, 50.f * scale }, 20.0f));
                         g2.draw(tx2.createTransformedShape(border));
                     }
 

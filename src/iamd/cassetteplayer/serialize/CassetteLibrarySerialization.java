@@ -87,13 +87,21 @@ public class CassetteLibrarySerialization
             design.put("headerFontFamily", inputCassette.getDesignDataModel().getHeaderFontFamily());
             design.put("bodyTextFontFamily", inputCassette.getDesignDataModel().getBodyTextFontFamily());
             design.put("caseColor", colorToString(inputCassette.getDesignDataModel().getCaseColor()));
-            design.put("labelColor", colorToString(inputCassette.getDesignDataModel().getLabelColor()));
+            
+            JSONArray labelColors = new JSONArray();
+            for (Color color : inputCassette.getDesignDataModel().getLabelColor())
+                labelColors.put(colorToString(color));
+            design.put("labelColor", labelColors);
             design.put("spoolColor", colorToString(inputCassette.getDesignDataModel().getSpoolColor()));
             design.put("textColor", colorToString(inputCassette.getDesignDataModel().getTextColor()));
+
+            JSONObject status = new JSONObject();
+            status.put("side", inputCassette.getCurrentSide().name());
+            status.put("progress" , inputCassette.getProgress());
             
             JSONObject cassette = new JSONObject();
             cassette.put("design", design);
-            cassette.put("progress" , inputCassette.getProgress());
+            cassette.put("status", status);
             cassette.put("sideA", createSide(inputCassette.getCassetteSide(iamd.cassetteplayer.Cassette.Side.A)));
             cassette.put("sideB", createSide(inputCassette.getCassetteSide(iamd.cassetteplayer.Cassette.Side.B)));
 
@@ -142,11 +150,19 @@ public class CassetteLibrarySerialization
                 inputCassette.getDesignDataModel().setHeaderFontFamily(design.getString("headerFontFamily"));
                 inputCassette.getDesignDataModel().setBodyTextFontFamily(design.getString("bodyTextFontFamily"));
                 inputCassette.getDesignDataModel().setCaseColor(stringToColor(design.getString("caseColor")));
-                inputCassette.getDesignDataModel().setLabelColor(stringToColor(design.getString("labelColor")));
+                
+                Color labelColors[] = new Color[design.getJSONArray("labelColor").length()];
+                int i = 0;
+                for (Object object : design.getJSONArray("labelColor"))
+                    labelColors[i ++] = stringToColor((String) object);
+                inputCassette.getDesignDataModel().setLabelColor(labelColors);
                 inputCassette.getDesignDataModel().setSpoolColor(stringToColor(design.getString("spoolColor")));
                 inputCassette.getDesignDataModel().setTextColor(stringToColor(design.getString("textColor")));
 
-                inputCassette.setProgress(cassette.getDouble("progress"));
+                JSONObject status = cassette.getJSONObject("status");
+                
+                inputCassette.setCurrentSide(Side.valueOf(status.getString("side")));
+                inputCassette.setProgress(status.getDouble("progress"));
                 
                 inputCassette.getCassetteSide(Side.A).setHeaderLine(sideA.getString("headerLine"));
                 inputCassette.getCassetteSide(Side.B).setHeaderLine(sideB.getString("headerLine"));

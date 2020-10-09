@@ -1,6 +1,5 @@
 package iamd.cassetteplayer.ui;
 
-import java.awt.Color;
 import java.awt.Dimension;
 import java.awt.Graphics2D;
 import java.awt.event.ActionEvent;
@@ -149,11 +148,11 @@ public class CassettePlayerWidget extends GraphicsPanel
     @Override
     protected void paint(Graphics2D g2, AffineTransform tx2, Dimension size)
     {
-        g2.setColor(Color.pink);
-        g2.fillRect(0, 0, size.width, size.height);
+        RetroPainter.paintBackground(g2, size);
         
         Cassette currentCassette = this.libraryDataModel.getCurrentCassette();
 
         currentCassette.paint(g2, getSize(), tx2, currentCassette.getCurrentSide(), this.rotation);
     }
+
 }

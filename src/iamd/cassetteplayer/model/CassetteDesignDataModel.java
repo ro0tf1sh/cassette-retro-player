@@ -12,13 +12,13 @@ public class CassetteDesignDataModel
 {
     private CassetteDesign design = CassetteDesign.RAINBOW;
     protected Font detailsFont = new Font("Arial", Font.BOLD, 12);
-    protected Font sideFont = new Font("Arial", Font.BOLD, 50);
-    protected Font headerFont = new Font("Segoe Print", Font.BOLD, 20);
-    protected Font bodyTextFont = new Font("Segoe Print", Font.PLAIN, 18);
+    protected Font sideFont = new Font("Arial", Font.BOLD, 64);
+    protected Font headerFont = new Font("Arial", Font.BOLD, 20);
+    protected Font bodyTextFont = new Font("Arial", Font.PLAIN, 18);
 
-    protected Color caseColor = new Color(0xfdfd96);
+    protected Color caseColor = Color.darkGray;
     protected Color spoolColor = Color.LIGHT_GRAY;
-    protected Color labelColor = Color.yellow;
+    protected Color labelColor[] = new Color[] { Color.white, Color.white };
     protected Color textColor = Color.black;
     
     public void paintLabel(Graphics2D g2, AffineTransform tx2, CassetteSide cassetteSide, double w, double h)
@@ -66,12 +66,12 @@ public class CassetteDesignDataModel
         this.spoolColor = color;
     }
 
-    public Color getLabelColor()
+    public Color[] getLabelColor()
     {
         return this.labelColor;
     }
 
-    public void setLabelColor(Color color)
+    public void setLabelColor(Color[] color)
     {
         this.labelColor = color;
     }

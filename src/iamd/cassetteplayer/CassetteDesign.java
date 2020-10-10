@@ -31,8 +31,10 @@ public enum CassetteDesign
 
             int lateralDecentering = 8;
 
-            paintSideLetter(g2, tx2, (100 - lateralDecentering) * w / 100, 60 * h / 100, cassetteSide, dataModel, null);
+            paintSideLetter(g2, tx2, (100 - lateralDecentering) * w / 100, 63 * h / 100, cassetteSide, dataModel, null);
 
+            g2.setColor(dataModel.getTextColor());
+            
             paintQuality(g2, tx2, lateralDecentering * w / 100, 52 * h / 100, cassetteSide, dataModel);
 
             paintDuration(g2, tx2, w / 2, 90 * h / 100, cassetteSide, dataModel);
@@ -82,11 +84,44 @@ public enum CassetteDesign
 
             paintQuality(g2, tx2, lateralDecentering * w / 100, 85 * h / 100, cassetteSide, dataModel);
 
-            paintDuration(g2, tx2, (100 - lateralDecentering) * w / 100, 90 * h / 100, cassetteSide, dataModel);
+            g2.setColor(dataModel.getTextColor());
+            
+            paintDuration(g2, tx2, (90 - lateralDecentering) * w / 100, 90 * h / 100, cassetteSide, dataModel);
             
             paintHeaderAndBodyText(g2, tx2, w, cassetteSide, dataModel);
         }
-    });
+    }),
+    
+    PLAIN(2, new PaintingAlgorithmIfz()
+    {
+        @Override
+        public void paintLabel(Graphics2D g2, AffineTransform tx2, double w,
+                double h, CassetteSide cassetteSide, CassetteDesignDataModel dataModel)
+        {
+            g2.setColor(dataModel.getLabelColor()[0]);
+            g2.fill(tx2.createTransformedShape(new RoundRectangle2D.Double(0, 0, w, h, 32, 32)));
+            
+            g2.setColor(dataModel.getLabelColor()[1]);
+            g2.fill(tx2.createTransformedShape(new RoundRectangle2D.Double(5, 5, w - 10, h - 10, 32, 32)));
+
+            g2.setColor(dataModel.getLabelColor()[0]);
+            g2.fill(tx2.createTransformedShape(new Rectangle2D.Double(0, 120, w, 128)));
+
+            int lateralDecentering = 8;
+
+            paintSideLetter(g2, tx2, (100 - lateralDecentering) * w / 100, 63 * h / 100, cassetteSide, dataModel, dataModel.getLabelColor()[0]);
+
+            g2.setColor(dataModel.getLabelColor()[1]);
+            
+            paintQuality(g2, tx2, lateralDecentering * w / 100, 52 * h / 100, cassetteSide, dataModel);
+
+            paintDuration(g2, tx2, w / 2, 90 * h / 100, cassetteSide, dataModel);
+            
+            paintHeaderAndBodyText(g2, tx2, w, cassetteSide, dataModel);
+        }
+    }),
+    
+    ;
     
     public interface PaintingAlgorithmIfz
     {
@@ -180,8 +215,6 @@ public enum CassetteDesign
     static private void paintQuality(Graphics2D g2, AffineTransform tx2,
             double x, double y, CassetteSide cassetteSide, CassetteDesignDataModel dataModel)
     {
-        g2.setColor(dataModel.getTextColor());
-        
         try (ScopedAffineTransform sat = new ScopedAffineTransform(g2))
         {
             g2.transform(tx2);
@@ -213,9 +246,9 @@ public enum CassetteDesign
         {
             g2.transform(tx2);
             g2.translate(x, y);
-            g2.setFont(dataModel.getDetailsFont());
+            g2.setFont(dataModel.getDetailsFont().deriveFont(20.f));
             
-            FontMetrics fm = g2.getFontMetrics(dataModel.getDetailsFont());
+            FontMetrics fm = g2.getFontMetrics();
             
             String[] messages = new String[] { "2 x " + (cassetteSide.getDurationAsSecs() / 60) + " min." };
             

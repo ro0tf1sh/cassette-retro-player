@@ -22,9 +22,9 @@ public class CustomJToggleButton extends JToggleButton
     {
         try
         {
-            BUTTON_IMAGE = ImageIO.read(CassettePlayerWidget.class.getResourceAsStream("../buttons/button.png"));
+            BUTTON_IMAGE = ImageIO.read(CassettePlayerWidget.class.getResourceAsStream("button.png"));
             
-            BUTTON_PRESSED_IMAGE = ImageIO.read(CassettePlayerWidget.class.getResourceAsStream("../buttons/button-pressed.png"));
+            BUTTON_PRESSED_IMAGE = ImageIO.read(CassettePlayerWidget.class.getResourceAsStream("button-pressed.png"));
         }
         catch(IOException e)
         {

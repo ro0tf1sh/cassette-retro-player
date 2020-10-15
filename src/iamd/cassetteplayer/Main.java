@@ -33,6 +33,7 @@ import iamd.cassetteplayer.serialize.CassetteLibrarySerialization;
 import iamd.cassetteplayer.ui.CassetteEditorWidget;
 import iamd.cassetteplayer.ui.CassettePlayerButtonWidget;
 import iamd.cassetteplayer.ui.CassettePlayerWidget;
+import iamd.cassetteplayer.ui.CustomJToggleButton;
 import iamd.cassetteplayer.ui.MainWindow;
 import iamd.cassetteplayer.ui.MainWindow.CardPanels;
 import iamd.ui.ErrorMessage;
@@ -348,6 +349,15 @@ public class Main
                     currentCassette.stop();
                     
                     rewinder.stop();
+
+                    SwingUtilities.invokeLater(new Runnable()
+                    {
+                        @Override
+                        public void run()
+                        {
+                            main.playerButtonWidget.popAllButtons();
+                        }
+                    });
                     
                     currentCassette.reverse();
                     
@@ -390,5 +400,8 @@ public class Main
                 CassetteLibrarySerialization.save(libraryDataModel);
             }
         });
+        
+        frame.setMinimumSize(new Dimension(7 * CustomJToggleButton.BUTTON_IMAGE.getWidth(),
+                7 * CustomJToggleButton.BUTTON_IMAGE.getHeight()));
     }
 }

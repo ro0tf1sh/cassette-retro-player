@@ -45,7 +45,7 @@ public class CassettePlayerButtonWidget extends JPanel
         this.listeners.add(listener);
     }
 
-    final private JToggleButton invisibleStopButton = new JToggleButton();
+    final private JToggleButton invisibleStopButton = new CustomJToggleButton();
 
     final private TreeMap<Status,JToggleButton> toggleButtons = new TreeMap<>();
     
@@ -68,14 +68,15 @@ public class CassettePlayerButtonWidget extends JPanel
     {
         this.setLayout(new GridLayout(1, 7));
         
-        this.setPreferredSize(new Dimension(50, 50));
+        this.setPreferredSize(new Dimension(7 * CustomJToggleButton.BUTTON_IMAGE.getWidth(), 
+                CustomJToggleButton.BUTTON_IMAGE.getHeight()));
         
         ButtonGroup buttonGroup = new ButtonGroup();
         
         buttonGroup.add(this.invisibleStopButton);
         
         BufferedImage ejectIcon = ImageIO.read(Main.class.getResourceAsStream("buttons/eject.png"));
-        JButton ejectButton = new JButton(new ImageIcon(ejectIcon.getScaledInstance(32, 32, Image.SCALE_SMOOTH)));
+        JButton ejectButton = new CustomJButton(new ImageIcon(ejectIcon.getScaledInstance(32, 32, Image.SCALE_SMOOTH)));
         ejectButton.setToolTipText("EJECT - Go to library");
         ejectButton.setFocusable(false);
         this.add(ejectButton);
@@ -83,7 +84,7 @@ public class CassettePlayerButtonWidget extends JPanel
         for (CassettePlayerDataModel.Status status : CassettePlayerDataModel.Status.values())
         {
             BufferedImage icon = ImageIO.read(Main.class.getResourceAsStream("buttons/" + status.name().toLowerCase() + ".png"));
-            JToggleButton button = new JToggleButton(new ImageIcon(icon.getScaledInstance(32, 32, Image.SCALE_SMOOTH)));
+            JToggleButton button = new CustomJToggleButton(new ImageIcon(icon.getScaledInstance(32, 32, Image.SCALE_SMOOTH)));
             button.setToolTipText(status.name());
             button.setFocusable(false);
             this.toggleButtons.put(status, button);
@@ -105,7 +106,7 @@ public class CassettePlayerButtonWidget extends JPanel
         }
 
         BufferedImage pauseIcon = ImageIO.read(Main.class.getResourceAsStream("buttons/pause.png"));
-        this.pauseButton = new JToggleButton(new ImageIcon(pauseIcon.getScaledInstance(32, 32, Image.SCALE_SMOOTH)));
+        this.pauseButton = new CustomJToggleButton(new ImageIcon(pauseIcon.getScaledInstance(32, 32, Image.SCALE_SMOOTH)));
         pauseButton.setToolTipText("PAUSE");
         pauseButton.setFocusable(false);
         this.add(pauseButton);
@@ -123,7 +124,7 @@ public class CassettePlayerButtonWidget extends JPanel
         });
         
         BufferedImage reverseIcon = ImageIO.read(Main.class.getResourceAsStream("buttons/reverse.png"));
-        JButton reverseButton = new JButton(new ImageIcon(reverseIcon.getScaledInstance(32, 32, Image.SCALE_SMOOTH)));
+        JButton reverseButton = new CustomJButton(new ImageIcon(reverseIcon.getScaledInstance(32, 32, Image.SCALE_SMOOTH)));
         reverseButton.setToolTipText("REVERSE");
         reverseButton.setFocusable(false);
         this.add(reverseButton);

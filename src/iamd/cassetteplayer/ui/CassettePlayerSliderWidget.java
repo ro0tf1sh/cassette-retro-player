@@ -21,9 +21,9 @@ public class CassettePlayerSliderWidget extends JPanel
         this.slider = new JSlider(JSlider.HORIZONTAL, 0, 100, 50);
         
         JPanel sliderPanel = new JPanel(new BorderLayout());
-        sliderPanel.add(new JLabel("+", JLabel.CENTER), BorderLayout.EAST);
+        sliderPanel.add(new JLabel(" + ", JLabel.CENTER), BorderLayout.EAST);
         sliderPanel.add(this.slider);
-        sliderPanel.add(new JLabel("—", JLabel.CENTER), BorderLayout.WEST);
+        sliderPanel.add(new JLabel(" - ", JLabel.CENTER), BorderLayout.WEST);
         
         JLabel iconLabel = new JLabel(new ImageIcon(icon.getScaledInstance(16, 16, Image.SCALE_SMOOTH)));
         iconLabel.setBorder(new EmptyBorder(4, 4, 4, 4));

@@ -31,13 +31,22 @@ public class MainWindow extends JPanel
         this.editorWidget = new CassetteEditorWidget(libraryDataModel);
         this.playerButtonWidget = new CassettePlayerButtonWidget(playerDataModel);
 
-        JPanel playerPanel = new JPanel(new BorderLayout());
-        playerPanel.add(this.playerWidget);
-        playerPanel.add(this.playerButtonWidget, BorderLayout.SOUTH);
+        JPanel libraryPanelContainerGenerator = new JPanel(new BorderLayout());
+        libraryPanelContainerGenerator.add(this.libraryWidget);
+        libraryPanelContainerGenerator.add(new TipJLabel("Tip: Left-click on cassette to play it. Right-click for additional options"), BorderLayout.NORTH);
 
-        this.add(this.libraryWidget, CardPanels.LIBRARY.name());
-        this.add(playerPanel, CardPanels.PLAYER.name());
-        this.add(this.editorWidget, CardPanels.EDITOR.name());
+        JPanel playerPanelContainerGenerator = new JPanel(new BorderLayout());
+        playerPanelContainerGenerator.add(new TipJLabel("Tip: Use mouse wheel to adjust master volume."), BorderLayout.NORTH);
+        playerPanelContainerGenerator.add(this.playerWidget);
+        playerPanelContainerGenerator.add(this.playerButtonWidget, BorderLayout.SOUTH);
+
+        JPanel editorPanelContainerGenerator = new JPanel(new BorderLayout());
+        editorPanelContainerGenerator.add(this.editorWidget);
+        editorPanelContainerGenerator.add(new TipJLabel("Tip: Right-click on tracks to change tracklist. Drag MP3 files into tracklists to add new tracks."), BorderLayout.NORTH);
+
+        this.add(libraryPanelContainerGenerator, CardPanels.LIBRARY.name());
+        this.add(playerPanelContainerGenerator, CardPanels.PLAYER.name());
+        this.add(editorPanelContainerGenerator, CardPanels.EDITOR.name());
     }
 
     public void selectPanel(CardPanels panel)

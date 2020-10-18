@@ -40,15 +40,11 @@ public class CassettePlayerWidget extends GraphicsPanel
         this.listeners.add(listener);
     }
 
-    final private BufferedImage volumeIcon = ImageIO.read(Main.class.getResourceAsStream("buttons/volume.png"));
-
     private int rotation;
     
     final private CassetteLibraryDataModel libraryDataModel;
     
     final private CassettePlayerDataModel cassettePlayerDataModel;
-
-    private CassettePainter cassettePainter;
 
     final public CassettePlayerSliderWidget masterGainWidget;
     
@@ -62,9 +58,11 @@ public class CassettePlayerWidget extends GraphicsPanel
         
         this.cassettePlayerDataModel = cassettePlayerDataModel;
 
+        BufferedImage volumeIcon = ImageIO.read(Main.class.getResourceAsStream("buttons/volume.png"));
+        
         this.masterGainWidget = new CassettePlayerSliderWidget(volumeIcon);
         
-        this.add(masterGainWidget, BorderLayout.NORTH);
+        this.add(this.masterGainWidget, BorderLayout.NORTH);
         
         this.masterGainWidget.setVisible(false);
         
@@ -110,8 +108,8 @@ public class CassettePlayerWidget extends GraphicsPanel
                                 CassettePainter.CASSETTE_IMAGE_SIZE.width, 
                                 CassettePainter.CASSETTE_IMAGE_SIZE.height));
 
-                if (CassettePlayerWidget.this.cassettePainter != null)
-                    CassettePlayerWidget.this.cassettePainter.invalidateCache();
+                if (libraryDataModel.getCurrentCassette() != null)
+                    libraryDataModel.getCurrentCassette().invalidateCache();
             }
         });
         
@@ -130,17 +128,8 @@ public class CassettePlayerWidget extends GraphicsPanel
     
     public void setCassete(Cassette cassette)
     {
-        if (this.cassettePainter != null)
-            this.cassettePainter.invalidateCache();
-        
-        if (cassette == null)
-        {
-            this.cassettePainter = null;
-        }
-        else
-        {
+        if (libraryDataModel.getCurrentCassette() != null)
             this.libraryDataModel.getCurrentCassette().invalidateCache();
-        }
     }
     
     protected void tick()

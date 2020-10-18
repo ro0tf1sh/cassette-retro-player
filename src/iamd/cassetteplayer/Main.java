@@ -20,6 +20,8 @@ import javax.swing.SwingUtilities;
 import javax.swing.Timer;
 import javax.swing.UIManager;
 import javax.swing.UnsupportedLookAndFeelException;
+import javax.swing.event.ChangeEvent;
+import javax.swing.event.ChangeListener;
 
 import org.jaudiotagger.audio.exceptions.CannotReadException;
 import org.jaudiotagger.audio.exceptions.InvalidAudioFrameException;
@@ -84,7 +86,7 @@ public class Main
                     for (File file : audioFiles)
                         this.processDroppedFile(audioFileList, file);
                     
-                    Cassette cassette = new Cassette(audioFileList.toArray(new File[0]));
+                    Cassette cassette = new Cassette(playerDataModel, audioFileList.toArray(new File[0]));
                     
                     libraryDataModel.addCassette(cassette);
                 }
@@ -227,6 +229,15 @@ public class Main
                 playerDataModel.setStatus(Status.STOP);
                 
                 main.playerButtonWidget.popAllButtons();
+            }
+        });
+        
+        main.playerWidget.masterGainWidget.slider.addChangeListener(new ChangeListener()
+        {
+            @Override
+            public void stateChanged(ChangeEvent e)
+            {
+                playerDataModel.setMasterGain(main.playerWidget.masterGainWidget.slider.getValue());
             }
         });
         
@@ -380,7 +391,7 @@ public class Main
             }
         });
         
-        CassetteLibrarySerialization.open(libraryDataModel);
+        CassetteLibrarySerialization.open(playerDataModel, libraryDataModel);
         
         main.selectPanel(CardPanels.LIBRARY);
         
@@ -401,7 +412,8 @@ public class Main
             }
         });
         
-        frame.setMinimumSize(new Dimension(7 * CustomJToggleButton.BUTTON_IMAGE.getWidth(),
+        frame.setMinimumSize(new Dimension(
+                7 * CustomJToggleButton.BUTTON_IMAGE.getWidth(),
                 7 * CustomJToggleButton.BUTTON_IMAGE.getHeight()));
     }
 }

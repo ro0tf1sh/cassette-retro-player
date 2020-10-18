@@ -34,7 +34,7 @@ public class MainWindow extends JPanel
         JPanel playerPanel = new JPanel(new BorderLayout());
         playerPanel.add(this.playerWidget);
         playerPanel.add(this.playerButtonWidget, BorderLayout.SOUTH);
-        
+
         this.add(this.libraryWidget, CardPanels.LIBRARY.name());
         this.add(playerPanel, CardPanels.PLAYER.name());
         this.add(this.editorWidget, CardPanels.EDITOR.name());

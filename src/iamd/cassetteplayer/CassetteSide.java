@@ -33,7 +33,7 @@ public class CassetteSide
             {
                 try
                 {
-                    if (CassetteSide.this.currentAudioPlayer < audioPlayers.size() - 1)
+                    if (CassetteSide.this.currentAudioPlayer < CassetteSide.this.audioPlayers.size() - 1)
                     {
                         CassetteSide.this.currentAudioPlayer ++;
                         
@@ -258,7 +258,6 @@ public class CassetteSide
         
         audioPlayer.stop();
     }
-
 
     public void debug()
     {

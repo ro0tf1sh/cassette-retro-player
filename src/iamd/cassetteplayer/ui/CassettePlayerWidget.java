@@ -1,22 +1,28 @@
 package iamd.cassetteplayer.ui;
 
+import java.awt.BorderLayout;
 import java.awt.Dimension;
 import java.awt.Graphics2D;
 import java.awt.event.ActionEvent;
 import java.awt.event.ActionListener;
 import java.awt.event.ComponentAdapter;
 import java.awt.event.ComponentEvent;
+import java.awt.event.MouseWheelEvent;
+import java.awt.event.MouseWheelListener;
 import java.awt.geom.AffineTransform;
 import java.awt.geom.Rectangle2D;
+import java.awt.image.BufferedImage;
+import java.io.IOException;
 import java.util.ArrayList;
 
+import javax.imageio.ImageIO;
 import javax.swing.Timer;
-
 import iamd.cassetteplayer.Cassette;
 import iamd.cassetteplayer.model.CassetteLibraryDataModel;
 import iamd.cassetteplayer.model.CassettePlayerDataModel;
 import iamd.cassetteplayer.model.CassettePlayerDataModel.Status;
 import iamd.cassetteplayer.CassettePainter;
+import iamd.cassetteplayer.Main;
 import iamd.ui.GraphicsPanel;
 
 @SuppressWarnings("serial")
@@ -34,6 +40,7 @@ public class CassettePlayerWidget extends GraphicsPanel
         this.listeners.add(listener);
     }
 
+    final private BufferedImage volumeIcon = ImageIO.read(Main.class.getResourceAsStream("buttons/volume.png"));
 
     private int rotation;
     
@@ -42,14 +49,50 @@ public class CassettePlayerWidget extends GraphicsPanel
     final private CassettePlayerDataModel cassettePlayerDataModel;
 
     private CassettePainter cassettePainter;
+
+    final public CassettePlayerSliderWidget masterGainWidget;
     
-    public CassettePlayerWidget(CassetteLibraryDataModel libraryDataModel, CassettePlayerDataModel cassettePlayerDataModel)
+    public CassettePlayerWidget(CassetteLibraryDataModel libraryDataModel, CassettePlayerDataModel cassettePlayerDataModel) throws IOException
     {
         super(PanelMovement.NO, Reverse.NO);
+        
+        this.setLayout(new BorderLayout());
         
         this.libraryDataModel = libraryDataModel;
         
         this.cassettePlayerDataModel = cassettePlayerDataModel;
+
+        this.masterGainWidget = new CassettePlayerSliderWidget(volumeIcon);
+        
+        this.add(masterGainWidget, BorderLayout.NORTH);
+        
+        this.masterGainWidget.setVisible(false);
+        
+        this.addMouseWheelListener(new MouseWheelListener()
+        {
+            Timer timer = new Timer(3000, new ActionListener()
+            {
+                @Override
+                public void actionPerformed(ActionEvent e)
+                {
+                    masterGainWidget.setVisible(false);
+                }
+            });
+            
+            {
+                timer.setRepeats(false);
+            }
+            
+            @Override
+            public void mouseWheelMoved(MouseWheelEvent e)
+            {
+                masterGainWidget.setVisible(true);
+                
+                masterGainWidget.slider.setValue(masterGainWidget.slider.getValue() - (int) (2 * e.getPreciseWheelRotation()));
+                
+                timer.restart();
+            }
+        });
         
         this.addComponentListener(new ComponentAdapter()
         {
@@ -153,6 +196,8 @@ public class CassettePlayerWidget extends GraphicsPanel
         Cassette currentCassette = this.libraryDataModel.getCurrentCassette();
 
         currentCassette.paint(g2, getSize(), tx2, currentCassette.getCurrentSide(), this.rotation);
+        
+        if (this.masterGainWidget.isVisible())
+            this.masterGainWidget.paint(g2);
     }
-
 }

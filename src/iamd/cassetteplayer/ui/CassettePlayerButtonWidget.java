@@ -14,6 +14,7 @@ import java.util.TreeMap;
 import javax.imageio.ImageIO;
 import javax.sound.sampled.AudioSystem;
 import javax.sound.sampled.Clip;
+import javax.sound.sampled.FloatControl;
 import javax.swing.ButtonGroup;
 import javax.swing.ImageIcon;
 import javax.swing.JButton;
@@ -55,17 +56,22 @@ public class CassettePlayerButtonWidget extends JPanel
     {
         try
         {
-            clip = AudioSystem.getClip();
-            clip.open(AudioSystem.getAudioInputStream(Main.class.getResourceAsStream("buttons/button14.wav")));
+            this.clip = AudioSystem.getClip();
+            
+            this.clip.open(AudioSystem.getAudioInputStream(Main.class.getResourceAsStream("buttons/button14.wav")));
         }
         catch (Exception exc)
         {
             exc.printStackTrace(System.out);
         }
     }    
+    
+    final private CassettePlayerDataModel playerDataModel;
 
     public CassettePlayerButtonWidget(CassettePlayerDataModel playerDataModel) throws IOException
     {
+        this.playerDataModel = playerDataModel;
+        
         this.setLayout(new GridLayout(1, 7));
         
         this.setPreferredSize(new Dimension(7 * CustomJToggleButton.BUTTON_IMAGE.getWidth(), 
@@ -171,6 +177,14 @@ public class CassettePlayerButtonWidget extends JPanel
         if (this.clip != null)
         {
             this.clip.setFramePosition(0);
+            
+            FloatControl masterGainControl = (FloatControl) this.clip.getControl(FloatControl.Type.MASTER_GAIN);
+            
+            float value = masterGainControl.getMinimum() + 
+                    (masterGainControl.getMaximum() - masterGainControl.getMinimum()) * playerDataModel.getMasterGain() / 100;
+            
+            masterGainControl.setValue(value);
+            
             this.clip.start();
         }
     }

@@ -1,7 +1,26 @@
 package iamd.cassetteplayer.model;
 
+import java.util.ArrayList;
+
 public class CassettePlayerDataModel
 {
+    public interface Listener
+    {
+        public void onMasterGainChanged(int masterGainPercentage);
+    }
+    
+    final private ArrayList<Listener> listeners = new ArrayList<Listener>();
+
+    public void addListener(Listener listener)
+    {
+        this.listeners.add(listener);
+    }
+
+    public void removeListener(Listener listener)
+    {
+        this.listeners.remove(listener);
+    }
+    
     public enum Status
     {
         STOP,
@@ -11,6 +30,8 @@ public class CassettePlayerDataModel
     }
     
     private Status status;
+    
+    private int masterGainPercentage;
 
     public Status getStatus()
     {
@@ -20,5 +41,18 @@ public class CassettePlayerDataModel
     public void setStatus(Status status)
     {
         this.status = status;
+    }
+
+    public int getMasterGain()
+    {
+        return this.masterGainPercentage;
+    }
+
+    public void setMasterGain(int value)
+    {
+        this.masterGainPercentage = value;
+        
+        for (Listener listener : this.listeners)
+            listener.onMasterGainChanged(this.masterGainPercentage);
     }
 }

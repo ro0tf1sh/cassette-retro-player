@@ -19,6 +19,7 @@ import org.jaudiotagger.tag.TagException;
 
 import iamd.cassetteplayer.audio.MP3FilePlayer;
 import iamd.cassetteplayer.model.CassetteDesignDataModel;
+import iamd.cassetteplayer.model.CassettePlayerDataModel;
 import javazoom.jl.decoder.JavaLayerException;
 
 public class Cassette
@@ -36,6 +37,8 @@ public class Cassette
         }
     }
     
+    final private CassettePlayerDataModel playerDataModel;
+    
     final private CassetteDesignDataModel designDataModel = new CassetteDesignDataModel();
     
     final private CassettePainter cassettePainter = new CassettePainter();
@@ -44,8 +47,10 @@ public class Cassette
 
     private Side currentSide = Side.A;
     
-    public Cassette(File ... audioFiles) throws FileNotFoundException, IOException, JavaLayerException, CannotReadException, TagException, ReadOnlyFileException, InvalidAudioFrameException
+    public Cassette(CassettePlayerDataModel playerDataModel, File ... audioFiles) throws FileNotFoundException, IOException, JavaLayerException, CannotReadException, TagException, ReadOnlyFileException, InvalidAudioFrameException
     {        
+        this.playerDataModel = playerDataModel;
+        
         LinkedList<File> audioFilesList = new LinkedList<File>(Arrays.asList(audioFiles));
         
         CassetteSide sideA = this.sides[Side.A.ordinal()] = new CassetteSide(Side.A);
@@ -56,9 +61,9 @@ public class Cassette
         while (!audioFilesList.isEmpty())
         {
             if (sideASideBFrameDiff <= 0)
-                sideA.getAudioPlayers().add(MP3FilePlayer.createFromFile(audioFilesList.removeFirst()));
+                sideA.getAudioPlayers().add(MP3FilePlayer.createFromFile(playerDataModel, audioFilesList.removeFirst()));
             else
-                sideB.getAudioPlayers().add(0, MP3FilePlayer.createFromFile(audioFilesList.removeLast()));
+                sideB.getAudioPlayers().add(0, MP3FilePlayer.createFromFile(playerDataModel, audioFilesList.removeLast()));
             
             sideASideBFrameDiff = sideA.getTotalFrameCount() - sideB.getTotalFrameCount();
         }
@@ -66,16 +71,18 @@ public class Cassette
         this.initialize();
     }
 
-    public Cassette(ArrayList<File> audioFilesA, ArrayList<File> audioFilesB) throws FileNotFoundException, IOException, JavaLayerException, CannotReadException, TagException, ReadOnlyFileException, InvalidAudioFrameException
+    public Cassette(CassettePlayerDataModel playerDataModel, ArrayList<File> audioFilesA, ArrayList<File> audioFilesB) throws FileNotFoundException, IOException, JavaLayerException, CannotReadException, TagException, ReadOnlyFileException, InvalidAudioFrameException
     {        
+        this.playerDataModel = playerDataModel;
+        
         CassetteSide sideA = this.sides[Side.A.ordinal()] = new CassetteSide(Side.A);
         CassetteSide sideB = this.sides[Side.B.ordinal()] = new CassetteSide(Side.B);
 
         for (File file : audioFilesA)
-            sideA.getAudioPlayers().add(MP3FilePlayer.createFromFile(file));
+            sideA.getAudioPlayers().add(MP3FilePlayer.createFromFile(playerDataModel, file));
 
         for (File file : audioFilesB)
-            sideB.getAudioPlayers().add(MP3FilePlayer.createFromFile(file));
+            sideB.getAudioPlayers().add(MP3FilePlayer.createFromFile(playerDataModel, file));
 
         this.initialize();
     }
@@ -101,14 +108,14 @@ public class Cassette
         
         while (sideASideBFrameDiff < 0)
         {
-            sideA.getAudioPlayers().add(MP3FilePlayer.createNoise(-sideASideBFrameDiff));
+            sideA.getAudioPlayers().add(MP3FilePlayer.createNoise(this.playerDataModel, -sideASideBFrameDiff));
             
             sideASideBFrameDiff = sideA.getTotalFrameCount() - sideB.getTotalFrameCount();
         }
         
         while (sideASideBFrameDiff > 0)
         {
-            sideB.getAudioPlayers().add(MP3FilePlayer.createNoise(sideASideBFrameDiff));
+            sideB.getAudioPlayers().add(MP3FilePlayer.createNoise(this.playerDataModel, sideASideBFrameDiff));
             
             sideASideBFrameDiff = sideA.getTotalFrameCount() - sideB.getTotalFrameCount();
         }
@@ -272,7 +279,7 @@ public class Cassette
         
         for (File file : files)
         {
-            audioPlayersA.add(MP3FilePlayer.createFromFile(file));
+            audioPlayersA.add(MP3FilePlayer.createFromFile(this.playerDataModel, file));
         }
         
         this.initialize();

@@ -1,6 +1,10 @@
 package iamd.cassetteplayer.audio;
 
 import java.io.InputStream;
+import java.lang.reflect.Field;
+
+import javax.sound.sampled.Control;
+import javax.sound.sampled.FloatControl;
 
 import javazoom.jl.decoder.Bitstream;
 import javazoom.jl.decoder.BitstreamException;
@@ -67,23 +71,40 @@ public class AudioPlayer
     {
         bitstream = new Bitstream(stream);      
         decoder = new Decoder();
-                
+
         if (device!=null)
-        {       
             audio = device;
-        }
         else
-        {           
             audio = FactoryRegistry.systemRegistry().createAudioDevice();
-        }
+
         audio.open(decoder);
+    }
+
+    public FloatControl getControl(Control.Type control) throws JavaLayerException
+    {
+        try
+        {
+            Class<? extends AudioDevice> audioClass = this.audio.getClass();
+            
+            Field sourceField = audioClass.getDeclaredField("source");
+            
+            sourceField.setAccessible(true);
+            
+            javax.sound.sampled.SourceDataLine source = (javax.sound.sampled.SourceDataLine) sourceField.get(this.audio);
+            
+            return (FloatControl) source.getControl(control);
+        }
+        catch (IllegalArgumentException | IllegalAccessException | NoSuchFieldException | SecurityException e)
+        {
+            throw new AssertionError(e);
+        }
     }
     
     public void play() throws JavaLayerException
     {
         play(Integer.MAX_VALUE);
     }
-    
+
     /**
      * Plays a number of MPEG audio frames. 
      * 

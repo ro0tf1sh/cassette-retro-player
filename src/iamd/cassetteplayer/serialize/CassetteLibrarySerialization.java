@@ -22,6 +22,7 @@ import iamd.cassetteplayer.CassetteDesign;
 import iamd.cassetteplayer.CassetteSide;
 import iamd.cassetteplayer.audio.MP3FilePlayer;
 import iamd.cassetteplayer.model.CassetteLibraryDataModel;
+import iamd.cassetteplayer.model.CassettePlayerDataModel;
 import iamd.ui.ErrorMessage;
 import javazoom.jl.decoder.JavaLayerException;
 
@@ -29,13 +30,13 @@ public class CassetteLibrarySerialization
 {
     static final private File file = new File(System.getProperty("user.home") + File.separator + ".cassettelibrary.json");
 
-    static public void open(CassetteLibraryDataModel libraryDataModel)
+    static public void open(CassettePlayerDataModel playerDataModel, CassetteLibraryDataModel libraryDataModel)
     {
         System.out.println(file);
         
         try (FileReader fr = new FileReader(file))
         {
-            CassetteLibrarySerialization.fromJSON(libraryDataModel, new JSONTokener(fr));
+            CassetteLibrarySerialization.fromJSON(playerDataModel, libraryDataModel, new JSONTokener(fr));
         }
         catch (FileNotFoundException e1)
         {
@@ -117,7 +118,7 @@ public class CassetteLibrarySerialization
         return library;
     }
 
-    static private void fromJSON(CassetteLibraryDataModel libraryDataModel, JSONTokener jsonTokener)
+    static private void fromJSON(CassettePlayerDataModel playerDataModel, CassetteLibraryDataModel libraryDataModel, JSONTokener jsonTokener)
     {
         JSONArray library;
         
@@ -152,7 +153,7 @@ public class CassetteLibrarySerialization
                 for (Object file : sideB.getJSONArray("tracks"))
                     audioFilesB.add(new File((String) file));
 
-                iamd.cassetteplayer.Cassette inputCassette = new Cassette(audioFilesA, audioFilesB);
+                iamd.cassetteplayer.Cassette inputCassette = new Cassette(playerDataModel, audioFilesA, audioFilesB);
 
                 JSONObject design = cassette.getJSONObject("design");
                 inputCassette.getDesignDataModel().setDesign(CassetteDesign.valueOf(design.getString("type")));

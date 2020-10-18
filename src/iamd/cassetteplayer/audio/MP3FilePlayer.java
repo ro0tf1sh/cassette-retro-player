@@ -9,6 +9,7 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.util.ArrayList;
 
+import javax.sound.sampled.FloatControl;
 import javax.swing.SwingUtilities;
 
 import org.jaudiotagger.audio.AudioFile;
@@ -21,6 +22,7 @@ import org.jaudiotagger.tag.FieldKey;
 import org.jaudiotagger.tag.Tag;
 import org.jaudiotagger.tag.TagException;
 
+import iamd.cassetteplayer.model.CassettePlayerDataModel;
 import iamd.ui.ErrorMessage;
 import javazoom.jl.decoder.JavaLayerException;
 
@@ -38,6 +40,8 @@ public class MP3FilePlayer
         this.listeners.add(listener);
     }
     
+    final private CassettePlayerDataModel playerDataModel;
+    
     final public File file;
     final public String artist, album, title;
     final public double frameTime;
@@ -51,16 +55,18 @@ public class MP3FilePlayer
     
     private Thread thread;
 
-    public static MP3FilePlayer createFromFile(File path) throws FileNotFoundException, IOException, JavaLayerException, CannotReadException, TagException, ReadOnlyFileException, InvalidAudioFrameException
+    public static MP3FilePlayer createFromFile(CassettePlayerDataModel playerDataModel, File path) throws FileNotFoundException, IOException, JavaLayerException, CannotReadException, TagException, ReadOnlyFileException, InvalidAudioFrameException
     {
         try (FileInputStream fis = new FileInputStream(path))
         {
-            return new MP3FilePlayer(path, fis, -1);
+            return new MP3FilePlayer(playerDataModel, path, fis, -1);
         }
     }
     
-    public MP3FilePlayer(File file, InputStream fis, double frameTime) throws IOException, JavaLayerException, CannotReadException, TagException, ReadOnlyFileException, InvalidAudioFrameException
+    public MP3FilePlayer(CassettePlayerDataModel playerDataModel, File file, InputStream fis, double frameTime) throws IOException, JavaLayerException, CannotReadException, TagException, ReadOnlyFileException, InvalidAudioFrameException
     {
+        this.playerDataModel = playerDataModel;
+        
         if (file != null)
         {
             AudioFile f = AudioFileIO.read(file);
@@ -137,15 +143,37 @@ public class MP3FilePlayer
 
             this.player = new AudioPlayer(inputStream);
             
-            for (int i = 0; i < this.currentFrame; i ++)
+            for (int i = 0; i < this.currentFrame - 1; i ++)
                 this.player.skipFrame();
-                
+            
             this.thread = new Thread()
             {
                 public void run()
                 {
+                    CassettePlayerDataModel.Listener playerDataModelListener = null;
+                    
                     try
                     {
+                        player.play(1);
+                        
+                        FloatControl masterGainControl = player.getControl(FloatControl.Type.MASTER_GAIN);
+
+                        playerDataModelListener = new CassettePlayerDataModel.Listener()
+                        {
+                            @Override
+                            public void onMasterGainChanged(int masterGainPercentage)
+                            {
+                                float value = masterGainControl.getMinimum() + 
+                                        (masterGainControl.getMaximum() - masterGainControl.getMinimum()) * playerDataModel.getMasterGain() / 100;
+                                
+                                masterGainControl.setValue(value);
+                            }
+                        };
+                        
+                        playerDataModel.addListener(playerDataModelListener);
+                        
+                        playerDataModelListener.onMasterGainChanged(playerDataModel.getMasterGain());
+                        
                         MP3FilePlayer.this.player.play(MP3FilePlayer.this.frameCount - MP3FilePlayer.this.currentFrame);
                         
                         inputStream.close();
@@ -183,6 +211,11 @@ public class MP3FilePlayer
                             }
                         });
                     }
+                    finally
+                    {
+                        if (playerDataModelListener != null)
+                            playerDataModel.removeListener(playerDataModelListener);
+                    }
                 }
             };
             
@@ -191,7 +224,7 @@ public class MP3FilePlayer
         
         return true;
     }
-    
+
     public void stop() throws IOException, InterruptedException
     {
         if (this.thread != null)
@@ -267,13 +300,13 @@ public class MP3FilePlayer
         System.out.println(this.getCurrentFrame() + "/" + this.getTotalFrameCount() + " " + this.artist + " " + this.album + " " + this.title);
     }
 
-    public static MP3FilePlayer createNoise(int maxTotalFrame) throws IOException, JavaLayerException, CannotReadException, TagException, ReadOnlyFileException, InvalidAudioFrameException
+    public static MP3FilePlayer createNoise(CassettePlayerDataModel playerDataModel, int maxTotalFrame) throws IOException, JavaLayerException, CannotReadException, TagException, ReadOnlyFileException, InvalidAudioFrameException
     {
         try (InputStream is = MP3FilePlayer.class.getResourceAsStream("brownnoise.mp3"))
         {
             double frameTime = 0.026122448979591834;
             
-            MP3FilePlayer mp3FilePlayer = new MP3FilePlayer(null, is, frameTime);
+            MP3FilePlayer mp3FilePlayer = new MP3FilePlayer(playerDataModel, null, is, frameTime);
     
             if (mp3FilePlayer.getTotalFrameCount() > maxTotalFrame)
                 mp3FilePlayer.setTotalFrameCount(maxTotalFrame);

@@ -92,6 +92,9 @@ public class AudioPlayer
             
             javax.sound.sampled.SourceDataLine source = (javax.sound.sampled.SourceDataLine) sourceField.get(this.audio);
             
+            if (!source.isControlSupported(control))
+                return null;
+            
             return (FloatControl) source.getControl(control);
         }
         catch (IllegalArgumentException | IllegalAccessException | NoSuchFieldException | SecurityException e)

@@ -16,14 +16,17 @@ public class TipJLabel extends JPanel
 {
     static ArrayList<TipJLabel> all = new ArrayList<>();
     
-    public TipJLabel(String message)
+    public TipJLabel(String message, boolean addToRing)
     {
-        Color paleYellow = new Color(0xffffbf);
+        this(message, new Color(0xffffbf), addToRing);
+    }
 
+    public TipJLabel(String message, Color background, boolean addToRing)
+    {
         JLabel dismissLabel = new JLabel("<HTML><U>Dismiss</U></HTML>");
         dismissLabel.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
         dismissLabel.setForeground(Color.blue);
-        dismissLabel.setBackground(paleYellow);
+        dismissLabel.setBackground(background);
         dismissLabel.setBorder(new EmptyBorder(2, 2, 2, 2));
         dismissLabel.addMouseListener(new MouseAdapter()
         {
@@ -34,32 +37,37 @@ public class TipJLabel extends JPanel
             }
         });
         
-        JLabel dismissAllLabel = new JLabel("<HTML><U>Dismiss all</U></HTML>");
-        dismissAllLabel.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
-        dismissAllLabel.setForeground(Color.blue);
-        dismissAllLabel.setBackground(paleYellow);
-        dismissAllLabel.setBorder(new EmptyBorder(2, 4, 2, 2));
-        dismissAllLabel.addMouseListener(new MouseAdapter()
-        {
-            @Override
-            public void mouseReleased(MouseEvent e)
-            {
-                for (TipJLabel label : all)
-                    label.setVisible(false);
-            }
-        });
-        
         JPanel subPanel = new JPanel(new BorderLayout());
         subPanel.add(new JLabel(message));
         subPanel.add(dismissLabel, BorderLayout.EAST);
         subPanel.setBorder(new EmptyBorder(2, 2, 2, 2));
-        subPanel.setBackground(paleYellow);
+        subPanel.setBackground(background);
         
         this.setLayout(new BorderLayout());
         this.add(subPanel);
-        this.add(dismissAllLabel, BorderLayout.EAST);
-        this.setBackground(paleYellow);
+
+        if (addToRing)
+        {
+            JLabel dismissAllLabel = new JLabel("<HTML><U>Dismiss all</U></HTML>");
+            dismissAllLabel.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
+            dismissAllLabel.setForeground(Color.blue);
+            dismissAllLabel.setBackground(background);
+            dismissAllLabel.setBorder(new EmptyBorder(2, 4, 2, 2));
+            dismissAllLabel.addMouseListener(new MouseAdapter()
+            {
+                @Override
+                public void mouseReleased(MouseEvent e)
+                {
+                    for (TipJLabel label : all)
+                        label.setVisible(false);
+                }
+            });
+            this.add(dismissAllLabel, BorderLayout.EAST);
+        }
         
-        all.add(this);
+        this.setBackground(background);
+        
+        if (addToRing)
+            all.add(this);
     }
 }

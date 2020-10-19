@@ -163,10 +163,17 @@ public class MP3FilePlayer
                             @Override
                             public void onMasterGainChanged(int masterGainPercentage)
                             {
-                                float value = masterGainControl.getMinimum() + 
-                                        (masterGainControl.getMaximum() - masterGainControl.getMinimum()) * playerDataModel.getMasterGain() / 100;
-                                
-                                masterGainControl.setValue(value);
+                                if (masterGainControl == null)
+                                {
+                                    playerDataModel.setMasterGain(-1);
+                                }
+                                else
+                                {
+                                    float value = masterGainControl.getMinimum() + 
+                                            (masterGainControl.getMaximum() - masterGainControl.getMinimum()) * masterGainPercentage / 100;
+                                    
+                                    masterGainControl.setValue(value);
+                                }
                             }
                         };
                         

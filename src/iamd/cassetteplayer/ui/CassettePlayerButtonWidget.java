@@ -178,12 +178,15 @@ public class CassettePlayerButtonWidget extends JPanel
         {
             this.clip.setFramePosition(0);
             
-            FloatControl masterGainControl = (FloatControl) this.clip.getControl(FloatControl.Type.MASTER_GAIN);
-            
-            float value = masterGainControl.getMinimum() + 
-                    (masterGainControl.getMaximum() - masterGainControl.getMinimum()) * playerDataModel.getMasterGain() / 100;
-            
-            masterGainControl.setValue(value);
+            if (this.clip.isControlSupported(FloatControl.Type.MASTER_GAIN) && playerDataModel.getMasterGain() >= 0)
+            {
+                FloatControl masterGainControl = (FloatControl) this.clip.getControl(FloatControl.Type.MASTER_GAIN);
+                
+                float value = masterGainControl.getMinimum() + 
+                        (masterGainControl.getMaximum() - masterGainControl.getMinimum()) * playerDataModel.getMasterGain() / 100;
+                
+                masterGainControl.setValue(value);
+            }
             
             this.clip.start();
         }

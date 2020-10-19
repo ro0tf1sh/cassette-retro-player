@@ -237,7 +237,13 @@ public class Main
             @Override
             public void stateChanged(ChangeEvent e)
             {
-                playerDataModel.setMasterGain(main.playerWidget.masterGainWidget.slider.getValue());
+                if (!playerDataModel.setMasterGain(main.playerWidget.masterGainWidget.slider.getValue()))
+                {
+                    main.playerWidget.masterGainWidget.slider.setValue(100);
+
+                    main.masterVolumeError.setVisible(true);
+
+                }
             }
         });
         

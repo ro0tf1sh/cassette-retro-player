@@ -48,11 +48,19 @@ public class CassettePlayerDataModel
         return this.masterGainPercentage;
     }
 
-    public void setMasterGain(int value)
+    public boolean setMasterGain(int value)
     {
-        this.masterGainPercentage = value;
+        if (this.masterGainPercentage == -1)
+            return false;
         
-        for (Listener listener : this.listeners)
-            listener.onMasterGainChanged(this.masterGainPercentage);
+        if (this.masterGainPercentage != value)
+        {
+            this.masterGainPercentage = value;
+            
+            for (Listener listener : this.listeners)
+                listener.onMasterGainChanged(this.masterGainPercentage);
+        }
+        
+        return true;
     }
 }

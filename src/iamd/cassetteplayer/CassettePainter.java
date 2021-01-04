@@ -33,7 +33,7 @@ public class CassettePainter
     {
         try
         {
-            CASSETTE_IMAGE = ImageIO.read(CassettePlayerWidget.class.getResourceAsStream("cassette.png"));
+            CASSETTE_IMAGE = ImageIO.read(CassettePlayerWidget.class.getResourceAsStream("cassette.jpg"));
         }
         catch(IOException e)
         {
@@ -195,7 +195,7 @@ public class CassettePainter
                     {
                         try (ScopedAffineTransform sat2 = new ScopedAffineTransform(tx2))
                         {
-                            tx2.rotate(2 * Math.PI * (1. * rotation / 60 + 1. * r / 6));
+                            tx2.rotate(2 * Math.PI * (1. * -rotation / 60 + 1. * r / 6));
                             
                             g2.setColor(Color.black);
                             g2.draw(tx2.createTransformedShape(rect));
@@ -208,7 +208,7 @@ public class CassettePainter
                     {
                         try (ScopedAffineTransform sat2 = new ScopedAffineTransform(tx2))
                         {
-                            tx2.rotate(2 * Math.PI * (1. * rotation / 60 + 1. * r / 6));
+                            tx2.rotate(2 * Math.PI * (1. * -rotation / 60 + 1. * r / 6));
                             
                             g2.setColor(cassettePainterDataModel.getSpoolColor());
                             g2.draw(tx2.createTransformedShape(rect));
@@ -265,7 +265,7 @@ public class CassettePainter
                 {
                     AffineTransform satr = new AffineTransform(sat);
         
-                    satr.rotate(2 * Math.PI * (1. * rotation / 80 + 1. * r / numMicroRects));
+                    satr.rotate(2 * Math.PI * (1. * -rotation / 80 + 1. * r / numMicroRects));
                     
                     if (r == 0)
                     {
@@ -280,7 +280,7 @@ public class CassettePainter
                 }
             }
 
-            BufferedImage bufferedImage = createCassette(screenSize, tx2, cassettePainterDataModel, cassetteSide, rotation);
+            BufferedImage bufferedImage = createCassette(screenSize, tx2, cassettePainterDataModel, cassetteSide, -rotation);
             
             Area area3 = new Area(CASSETTE_OUTLINE);
             area3.subtract(new Area(new Ellipse2D.Double(SPOOL_X_DECENTERING - SPOOL_RADIUS, SPOOL_Y - SPOOL_RADIUS, 2 * SPOOL_RADIUS, 2 * SPOOL_RADIUS)));

@@ -52,6 +52,8 @@ public class CassettePlayerButtonWidget extends JPanel
     
     final private JToggleButton pauseButton;
     
+    final private CustomJButton ejectButton;
+    
     private Clip clip = null;
     {
         try
@@ -82,7 +84,7 @@ public class CassettePlayerButtonWidget extends JPanel
         buttonGroup.add(this.invisibleStopButton);
         
         BufferedImage ejectIcon = ImageIO.read(Main.class.getResourceAsStream("buttons/eject.png"));
-        JButton ejectButton = new CustomJButton(new ImageIcon(ejectIcon.getScaledInstance(32, 32, Image.SCALE_SMOOTH)));
+        ejectButton = new CustomJButton(new ImageIcon(ejectIcon.getScaledInstance(32, 32, Image.SCALE_SMOOTH)));
         ejectButton.setToolTipText("EJECT - Go to library");
         ejectButton.setFocusable(false);
         this.add(ejectButton);
@@ -201,4 +203,24 @@ public class CassettePlayerButtonWidget extends JPanel
     {
         return this.pauseButton.isSelected();
     }
+
+	public void togglePause()
+	{
+		this.pauseButton.doClick();
+	}
+	
+	public void doClick(Status status)
+	{
+		toggleButtons.get(status).doClick();
+	}
+
+	public boolean isButtonPressed(Status status)
+	{
+		return toggleButtons.get(status).isSelected();
+	}
+
+	public void eject()
+	{
+		ejectButton.doClick();
+	}
 }

@@ -86,7 +86,7 @@ public enum CassetteDesign
 
             g2.setColor(dataModel.getTextColor());
             
-            paintDuration(g2, tx2, (98 - lateralDecentering) * w / 100, 90 * h / 100, cassetteSide, dataModel);
+            paintDuration(g2, tx2, (90 - lateralDecentering) * w / 100, 90 * h / 100, cassetteSide, dataModel);
             
             paintHeaderAndBodyText(g2, tx2, w, cassetteSide, dataModel);
         }

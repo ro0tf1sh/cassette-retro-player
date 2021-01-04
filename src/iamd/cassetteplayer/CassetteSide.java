@@ -79,6 +79,10 @@ public class CassetteSide
         {
             String commonArtist = this.audioPlayers.get(0).artist;
             String commonAlbum = this.audioPlayers.get(0).album;
+            String commonYear = this.audioPlayers.get(0).year;
+            
+            if (commonYear != null && commonYear.length() <= 1)
+            	commonYear = null;
             
             String bodyText = null;
             
@@ -89,6 +93,9 @@ public class CassetteSide
 
                 if (audioPlayer.album != null && commonAlbum != null && !audioPlayer.album.equals(commonAlbum))
                     commonAlbum = null;
+                
+                if (audioPlayer.year != null && audioPlayer.year.length() > 1 && commonYear != null && !audioPlayer.year.equals(commonYear))
+                	commonYear = null;
                 
                 if (audioPlayer.title != null)
                 {
@@ -107,6 +114,9 @@ public class CassetteSide
                 headerLine = commonArtist;
             else
                 headerLine = "Various Artists";
+            
+            if (commonYear != null)
+            	headerLine += " (" + commonYear + ")";
             
             this.qualityBitRate = this.audioPlayers.get(0).bitrate;
             this.qualityChannel = this.audioPlayers.get(0).channels;

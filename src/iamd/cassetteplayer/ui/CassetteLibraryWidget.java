@@ -31,7 +31,7 @@ public class CassetteLibraryWidget extends GraphicsPanel
     
     CassetteLibraryDataModel dataModel;
     protected Point currentMouseLocation;
-    private int hoverCassette;
+    private int hoverCassette, forceHoverCassette;
     
     public CassetteLibraryWidget(CassetteLibraryDataModel dataModel)
     {
@@ -76,6 +76,8 @@ public class CassetteLibraryWidget extends GraphicsPanel
             {
                 currentMouseLocation = e.getPoint();
                 
+                forceHoverCassette = -1;
+                
                 repaint();
             }
         });
@@ -95,15 +97,26 @@ public class CassetteLibraryWidget extends GraphicsPanel
     
     public void refresh()
     {
-        int rows = (int) Math.ceil(Math.sqrt(this.dataModel.getCassettes().length + 1));
+        Cassette[] cassettes = this.dataModel.getCassettes();
+        
+		int rows = (int) Math.ceil(Math.sqrt(cassettes.length + 1));
         int cols = rows;
+
+        if (rows == 0)
+        {
+        	rows = cols = 1;
+        }
+        else if (cassettes.length == rows * rows)
+        {
+        	rows = cols = rows - 1;
+        }
         
         this.initializeBoundingBox(
                 new Rectangle2D.Double(0, 0, 
                         rows * CassettePainter.CASSETTE_IMAGE_SIZE.getWidth(), 
                         cols * CassettePainter.CASSETTE_IMAGE_SIZE.getHeight()));
 
-        for (Cassette cassette : this.dataModel.getCassettes())
+        for (Cassette cassette : cassettes)
             cassette.invalidateCache();
         
         this.repaint();
@@ -123,6 +136,11 @@ public class CassetteLibraryWidget extends GraphicsPanel
         int rows = (int) Math.ceil(Math.sqrt(cassettes.length + 1));
         int cols = rows;
         
+        if (rows == 0)
+        {
+        	rows = cols = 1;
+        }
+        
         for (int i = 0, r = 0; r < rows && i <= cassettes.length; r ++)
         {
             for (int c = 0; c < cols && i <= cassettes.length; c ++)
@@ -137,7 +155,8 @@ public class CassetteLibraryWidget extends GraphicsPanel
                     {
                         Shape outline = cassettes[i].paint(g2, size, tx2, cassettes[i].getCurrentSide(), 0);
                         
-                        if (this.currentMouseLocation != null && outline.contains(this.currentMouseLocation))
+                        if (this.forceHoverCassette == i ||
+                        	(this.forceHoverCassette != i && this.currentMouseLocation != null && outline.contains(this.currentMouseLocation)))
                         {
                             this.hoverCassette = i;
                             
@@ -203,4 +222,36 @@ public class CassetteLibraryWidget extends GraphicsPanel
             g2.draw(currentCassetteOutline);
         }
     }
+
+	public void openCurrentCassette()
+	{
+		if (this.hoverCassette != -1)
+        {
+			this.dataModel.setCurrentCassetteIndex(null, this.hoverCassette);
+        }
+	}
+	
+	public void selectAnotherCassette(int x, int y)
+	{
+		Cassette[] cassettes = dataModel.getCassettes();
+		
+		int numCassettes = cassettes.length;
+		
+		int rows = (int) Math.ceil(Math.sqrt(cassettes.length + 1));
+		
+		if (this.hoverCassette == -1)
+        {
+			if (numCassettes > 0)
+				this.hoverCassette = 0;
+        }
+		else
+		{
+			int newHoverCassette = this.hoverCassette + x + rows * y;
+			
+			if (newHoverCassette >= 0 && newHoverCassette < numCassettes)
+				this.forceHoverCassette = newHoverCassette;
+        }
+		
+		this.repaint();
+	}
 }

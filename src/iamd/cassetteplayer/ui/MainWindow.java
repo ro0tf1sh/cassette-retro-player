@@ -14,11 +14,13 @@ import iamd.ui.BorderListPanelGenerator;
 @SuppressWarnings("serial")
 public class MainWindow extends JPanel
 {
-    public static enum CardPanels
+    public static enum CardPanel
     {
         LIBRARY, PLAYER, EDITOR
     }
 
+    private CardPanel currentCardPanel;
+    
     final public CassetteLibraryWidget libraryWidget;
     final public CassettePlayerWidget playerWidget;
     final public CassetteEditorWidget editorWidget;
@@ -52,13 +54,22 @@ public class MainWindow extends JPanel
         editorPanelContainerGenerator.add(this.editorWidget);
         editorPanelContainerGenerator.add(new TipJLabel("Tip: Right-click on tracks to change tracklist. Drag MP3 files into tracklists to add new tracks.", true), BorderLayout.NORTH);
 
-        this.add(libraryPanelContainerGenerator, CardPanels.LIBRARY.name());
-        this.add(playerPanel, CardPanels.PLAYER.name());
-        this.add(editorPanelContainerGenerator, CardPanels.EDITOR.name());
+        this.currentCardPanel = CardPanel.LIBRARY;
+        
+        this.add(libraryPanelContainerGenerator, CardPanel.LIBRARY.name());
+        this.add(playerPanel, CardPanel.PLAYER.name());
+        this.add(editorPanelContainerGenerator, CardPanel.EDITOR.name());
     }
 
-    public void selectPanel(CardPanels panel)
+    public void selectPanel(CardPanel panel)
     {
+    	this.currentCardPanel = panel;
+    	
         ((CardLayout) this.getLayout()).show(this, panel.name());
     }
+
+	public CardPanel getSelectedPanel()
+	{
+		return this.currentCardPanel;
+	}
 }

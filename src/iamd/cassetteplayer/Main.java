@@ -3,6 +3,8 @@ package iamd.cassetteplayer;
 import java.awt.Dimension;
 import java.awt.event.ActionEvent;
 import java.awt.event.ActionListener;
+import java.awt.event.KeyAdapter;
+import java.awt.event.KeyEvent;
 import java.awt.event.MouseEvent;
 import java.awt.event.WindowAdapter;
 import java.awt.event.WindowEvent;
@@ -37,14 +39,16 @@ import iamd.cassetteplayer.ui.CassettePlayerButtonWidget;
 import iamd.cassetteplayer.ui.CassettePlayerWidget;
 import iamd.cassetteplayer.ui.CustomJToggleButton;
 import iamd.cassetteplayer.ui.MainWindow;
-import iamd.cassetteplayer.ui.MainWindow.CardPanels;
+import iamd.cassetteplayer.ui.MainWindow.CardPanel;
 import iamd.ui.ErrorMessage;
 import javazoom.jl.decoder.JavaLayerException;
 import net.iharder.dnd.FileDrop;
 
 public class Main
 {
-    private static final String[] AUDIO_FORMAT_EXT = new String[] { "mp3", "aac", "ogg" };
+	private static final String VERSION = "0.1.2";
+
+	private static final String[] AUDIO_FORMAT_EXT = new String[] { "mp3", "aac", "ogg" };
 
     static public void main(String[] args) throws IOException
     {
@@ -133,7 +137,7 @@ public class Main
             @Override
             public void onCasseteSelected(MouseEvent e, Cassette cassette)
             {
-                if (e.isPopupTrigger())
+                if (e != null && e.isPopupTrigger())
                 {
                     JPopupMenu menu = new JPopupMenu();
                     
@@ -149,7 +153,7 @@ public class Main
                         {
                             main.editorWidget.setCassette(cassette);
                             
-                            main.selectPanel(CardPanels.EDITOR);
+                            main.selectPanel(CardPanel.EDITOR);
                         }
                     });
                     
@@ -170,7 +174,15 @@ public class Main
                 {
                     main.playerWidget.setCassete(cassette);
                     
-                    main.selectPanel(CardPanels.PLAYER);
+                    if (!playerDataModel.setMasterGain(main.playerWidget.masterGainWidget.slider.getValue()))
+                    {
+                        main.playerWidget.masterGainWidget.slider.setValue(100);
+
+                        main.masterVolumeError.setVisible(true);
+
+                    }
+                    
+                    main.selectPanel(CardPanel.PLAYER);
                 }
             }
         });
@@ -346,7 +358,7 @@ public class Main
                     
                     main.playerWidget.setCassete(null);
                     
-                    main.selectPanel(CardPanels.LIBRARY);
+                    main.selectPanel(CardPanel.LIBRARY);
                 }
                 catch (IOException | InterruptedException e1)
                 {
@@ -393,15 +405,15 @@ public class Main
             @Override
             public void onLeave()
             {
-                main.selectPanel(CardPanels.LIBRARY);
+                main.selectPanel(CardPanel.LIBRARY);
             }
         });
         
         CassetteLibrarySerialization.open(playerDataModel, libraryDataModel);
         
-        main.selectPanel(CardPanels.LIBRARY);
+        main.selectPanel(CardPanel.LIBRARY);
         
-        JFrame frame = new JFrame("Cassette Retro Player");
+        JFrame frame = new JFrame("Cassette Retro Player " + VERSION);
         frame.setIconImage(CassettePainter.CASSETTE_IMAGE);
         frame.setSize(new Dimension(600, 600));
         frame.setDefaultCloseOperation(JFrame.EXIT_ON_CLOSE);
@@ -417,6 +429,78 @@ public class Main
                 CassetteLibrarySerialization.save(libraryDataModel);
             }
         });
+        
+        frame.addKeyListener(new KeyAdapter()
+        {
+			@Override
+			public void keyReleased(KeyEvent e)
+			{
+				if (main.getSelectedPanel() == CardPanel.PLAYER)
+				{
+					if (e.getKeyCode() == KeyEvent.VK_ESCAPE)
+					{
+						if (main.playerButtonWidget.isButtonPressed(Status.PLAY))
+							main.playerButtonWidget.doClick(Status.STOP);
+						else
+							main.playerButtonWidget.eject();
+					}
+					if (e.getKeyCode() == KeyEvent.VK_BACK_SPACE)
+					{
+						if (!main.playerButtonWidget.isButtonPressed(Status.PLAY))
+							main.playerButtonWidget.eject();
+					}
+					if (e.getKeyCode() == KeyEvent.VK_SPACE)
+					{
+						if (main.playerButtonWidget.isButtonPressed(Status.PLAY))
+							main.playerButtonWidget.doClick(Status.STOP);
+						else
+							main.playerButtonWidget.doClick(Status.PLAY);
+	
+						if (main.playerButtonWidget.isPaused())
+							main.playerButtonWidget.togglePause();
+					}
+					else if (e.getKeyCode() == KeyEvent.VK_LEFT)
+					{
+						main.playerButtonWidget.doClick(Status.RWND);
+						
+						if (main.playerButtonWidget.isPaused())
+							main.playerButtonWidget.togglePause();
+					}
+					else if (e.getKeyCode() == KeyEvent.VK_RIGHT)
+					{
+						main.playerButtonWidget.doClick(Status.FFWD);
+						
+						if (main.playerButtonWidget.isPaused())
+							main.playerButtonWidget.togglePause();
+					}
+				}
+				else if (main.getSelectedPanel() == CardPanel.LIBRARY)
+				{
+					if (e.getKeyCode() == KeyEvent.VK_ENTER)
+					{
+						main.libraryWidget.openCurrentCassette();
+					}
+					else if (e.getKeyCode() == KeyEvent.VK_LEFT)
+					{
+						main.libraryWidget.selectAnotherCassette(-1, 0);
+					}
+					else if (e.getKeyCode() == KeyEvent.VK_RIGHT)
+					{
+						main.libraryWidget.selectAnotherCassette(1, 0);
+					}
+					else if (e.getKeyCode() == KeyEvent.VK_UP)
+					{
+						main.libraryWidget.selectAnotherCassette(0, -1);
+					}
+					else if (e.getKeyCode() == KeyEvent.VK_DOWN)
+					{
+						main.libraryWidget.selectAnotherCassette(0, 1);
+					}
+
+					// Press insert to view properties
+				}
+			}
+		});
         
         frame.setMinimumSize(new Dimension(
                 7 * CustomJToggleButton.BUTTON_IMAGE.getWidth(),

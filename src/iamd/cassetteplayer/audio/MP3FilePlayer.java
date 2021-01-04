@@ -43,7 +43,7 @@ public class MP3FilePlayer
     final private CassettePlayerDataModel playerDataModel;
     
     final public File file;
-    final public String artist, album, title;
+    final public String artist, album, title, year;
     final public double frameTime;
     final public String bitrate;
     final public String channels;
@@ -75,6 +75,7 @@ public class MP3FilePlayer
             this.artist = tag.getFirst(FieldKey.ARTIST);
             this.album = tag.getFirst(FieldKey.ALBUM);
             this.title = tag.getFirst(FieldKey.TITLE);
+            this.year = tag.getFirst(FieldKey.YEAR);
             
             if (frameTime > 0)
             {
@@ -104,7 +105,7 @@ public class MP3FilePlayer
         else
         {
             this.file = null;
-            this.artist = this.album = this.title = null;
+            this.artist = this.album = this.title = this.year = null;
             this.frameTime = frameTime;
             this.bitrate = null;
             this.channels = null;
@@ -179,7 +180,10 @@ public class MP3FilePlayer
                         
                         playerDataModel.addListener(playerDataModelListener);
                         
-                        playerDataModelListener.onMasterGainChanged(playerDataModel.getMasterGain());
+                        int masterGain = playerDataModel.getMasterGain();
+                        
+                        if (masterGain != -2)
+                        	playerDataModelListener.onMasterGainChanged(masterGain);
                         
                         MP3FilePlayer.this.player.play(MP3FilePlayer.this.frameCount - MP3FilePlayer.this.currentFrame);
                         

@@ -86,7 +86,8 @@ public class CassettePlayerWidget extends GraphicsPanel
             {
                 masterGainWidget.setVisible(true);
                 
-                masterGainWidget.slider.setValue(masterGainWidget.slider.getValue() - (int) (2 * e.getPreciseWheelRotation()));
+                masterGainWidget.slider.setValue(
+                		masterGainWidget.slider.getValue() - (int) (2 * e.getPreciseWheelRotation()));
                 
                 timer.restart();
             }
@@ -103,10 +104,14 @@ public class CassettePlayerWidget extends GraphicsPanel
             @Override
             public void componentResized(ComponentEvent e)
             {
+            	final int BORDER_SIZE_INV = 20;
+            	
                 CassettePlayerWidget.this.initializeBoundingBox(
-                        new Rectangle2D.Double(0, 0, 
-                                CassettePainter.CASSETTE_IMAGE_SIZE.width, 
-                                CassettePainter.CASSETTE_IMAGE_SIZE.height));
+                        new Rectangle2D.Double(
+                        		-CassettePainter.CASSETTE_IMAGE_SIZE.width / BORDER_SIZE_INV, 
+                                -CassettePainter.CASSETTE_IMAGE_SIZE.height / BORDER_SIZE_INV, 
+                                (BORDER_SIZE_INV + 2) * CassettePainter.CASSETTE_IMAGE_SIZE.width / BORDER_SIZE_INV, 
+                                (BORDER_SIZE_INV + 2) * CassettePainter.CASSETTE_IMAGE_SIZE.height / BORDER_SIZE_INV));
 
                 if (libraryDataModel.getCurrentCassette() != null)
                     libraryDataModel.getCurrentCassette().invalidateCache();
@@ -155,7 +160,7 @@ public class CassettePlayerWidget extends GraphicsPanel
             if (status == Status.FFWD)
                 factor = 2.5;
     
-            if (currentFrame == frameCount && factor > 0)
+            if (currentFrame >= frameCount && factor > 0)
             {
                 for (Listener listener : listeners)
                     listener.autoStop();

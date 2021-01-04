@@ -18,7 +18,7 @@ public class CassettePlayerSliderWidget extends JPanel
 
     public CassettePlayerSliderWidget(BufferedImage icon) throws IOException
     {
-        this.slider = new JSlider(JSlider.HORIZONTAL, 0, 100, 50);
+        this.slider = new JSlider(JSlider.HORIZONTAL, 0, 100, 75);
         
         JPanel sliderPanel = new JPanel(new BorderLayout());
         sliderPanel.add(new JLabel(" + ", JLabel.CENTER), BorderLayout.EAST);

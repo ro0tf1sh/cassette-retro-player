@@ -38,7 +38,7 @@ public class CassettePainter
     {
         try
         {
-            CASSETTE_IMAGE = ImageIO.read(CassettePlayerWidget.class.getResourceAsStream("cassette.jpg"));
+            CASSETTE_IMAGE = ImageIO.read(CassettePlayerWidget.class.getResourceAsStream("cassette.png"));
         }
         catch(IOException e)
         {

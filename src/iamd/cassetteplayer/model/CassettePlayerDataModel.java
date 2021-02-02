@@ -23,7 +23,8 @@ public class CassettePlayerDataModel
     
     public enum Status
     {
-        STOP,
+        MENU,
+    	STOP,
         RWND, 
         PLAY, 
         FFWD;

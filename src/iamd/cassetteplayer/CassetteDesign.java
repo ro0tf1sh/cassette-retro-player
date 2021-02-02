@@ -111,8 +111,6 @@ public enum CassetteDesign
 
             paintSideLetter(g2, tx2, (100 - lateralDecentering) * w / 100, 63 * h / 100, cassetteSide, dataModel, dataModel.getLabelColor()[0]);
 
-            g2.setColor(dataModel.getLabelColor()[1]);
-            
             paintQuality(g2, tx2, lateralDecentering * w / 100, 52 * h / 100, cassetteSide, dataModel);
 
             paintDuration(g2, tx2, w / 2, 90 * h / 100, cassetteSide, dataModel);
@@ -215,6 +213,8 @@ public enum CassetteDesign
     static private void paintQuality(Graphics2D g2, AffineTransform tx2,
             double x, double y, CassetteSide cassetteSide, CassetteDesignDataModel dataModel)
     {
+    	g2.setColor(dataModel.getTextColor());
+    	
         try (ScopedAffineTransform sat = new ScopedAffineTransform(g2))
         {
             g2.transform(tx2);

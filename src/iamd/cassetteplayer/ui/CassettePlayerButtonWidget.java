@@ -91,6 +91,9 @@ public class CassettePlayerButtonWidget extends JPanel
 
         for (CassettePlayerDataModel.Status status : CassettePlayerDataModel.Status.values())
         {
+        	if (status == Status.MENU)
+        		continue;
+        	
             BufferedImage icon = ImageIO.read(Main.class.getResourceAsStream("buttons/" + status.name().toLowerCase() + ".png"));
             JToggleButton button = new CustomJToggleButton(new ImageIcon(icon.getScaledInstance(32, 32, Image.SCALE_SMOOTH)));
             button.setToolTipText(status.name());

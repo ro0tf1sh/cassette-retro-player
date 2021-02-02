@@ -1,6 +1,10 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <classpath>
-	<classpathentry kind="con" path="org.eclipse.jdt.launching.JRE_CONTAINER/org.eclipse.jdt.internal.debug.ui.launcher.StandardVMType/JavaSE-1.8"/>
+	<classpathentry kind="con" path="org.eclipse.jdt.launching.JRE_CONTAINER/org.eclipse.jdt.internal.debug.ui.launcher.StandardVMType/JavaSE-1.8">
+		<attributes>
+			<attribute name="module" value="true"/>
+		</attributes>
+	</classpathentry>
 	<classpathentry kind="src" path="src"/>
 	<classpathentry kind="lib" path="libs/jl1.0.1.jar"/>
 	<classpathentry kind="lib" path="libs/commons-logging-api.jar"/>
@@ -12,7 +16,8 @@
 	<classpathentry kind="lib" path="libs/vorbisspi1.0.2.jar"/>
 	<classpathentry kind="lib" path="libs/jaudiotagger-2.2.6.jar"/>
 	<classpathentry kind="lib" path="libs/filedrop.jar"/>
-	<classpathentry combineaccessrules="false" kind="src" path="/IamdUI"/>
-	<classpathentry combineaccessrules="false" kind="src" path="/OrgJson"/>
+	<classpathentry kind="src" path="/IamdUI"/>
+	<classpathentry kind="src" path="/ShapeToObj"/>
+	<classpathentry kind="src" path="/OrgJson"/>
 	<classpathentry kind="output" path="bin"/>
 </classpath>

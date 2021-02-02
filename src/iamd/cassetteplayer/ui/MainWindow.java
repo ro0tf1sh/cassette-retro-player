@@ -16,14 +16,15 @@ public class MainWindow extends JPanel
 {
     public static enum CardPanel
     {
-        LIBRARY, PLAYER, EDITOR
+        LIBRARY, PLAYER, DESIGN_EDITOR, CONTENT_EDITOR
     }
 
     private CardPanel currentCardPanel;
     
     final public CassetteLibraryWidget libraryWidget;
     final public CassettePlayerWidget playerWidget;
-    final public CassetteEditorWidget editorWidget;
+    final public CassetteDesignEditorWidget designEditorWidget;
+    final public CassetteContentEditorWidget contentEditorWidget;
     final public CassettePlayerButtonWidget playerButtonWidget;
     final public TipJLabel masterVolumeError;
 
@@ -33,7 +34,8 @@ public class MainWindow extends JPanel
 
         this.libraryWidget = new CassetteLibraryWidget(libraryDataModel);
         this.playerWidget = new CassettePlayerWidget(libraryDataModel, playerDataModel);
-        this.editorWidget = new CassetteEditorWidget(libraryDataModel);
+        this.designEditorWidget = new CassetteDesignEditorWidget(libraryDataModel);
+        this.contentEditorWidget = new CassetteContentEditorWidget(libraryDataModel);
         this.playerButtonWidget = new CassettePlayerButtonWidget(playerDataModel);
 
         JPanel libraryPanelContainerGenerator = new JPanel(new BorderLayout());
@@ -50,15 +52,16 @@ public class MainWindow extends JPanel
         
         this.masterVolumeError.setVisible(false);
         
-        JPanel editorPanelContainerGenerator = new JPanel(new BorderLayout());
-        editorPanelContainerGenerator.add(this.editorWidget);
-        editorPanelContainerGenerator.add(new TipJLabel("Tip: Right-click on tracks to change tracklist. Drag MP3 files into tracklists to add new tracks.", true), BorderLayout.NORTH);
+        JPanel contentEditorPanel = new JPanel(new BorderLayout());
+        contentEditorPanel.add(this.contentEditorWidget);
+        contentEditorPanel.add(new TipJLabel("Tip: Right-click on tracks to change tracklist. Drag MP3 files into tracklists to add new tracks.", true), BorderLayout.NORTH);
 
         this.currentCardPanel = CardPanel.LIBRARY;
         
         this.add(libraryPanelContainerGenerator, CardPanel.LIBRARY.name());
         this.add(playerPanel, CardPanel.PLAYER.name());
-        this.add(editorPanelContainerGenerator, CardPanel.EDITOR.name());
+        this.add(this.designEditorWidget, CardPanel.DESIGN_EDITOR.name());
+        this.add(contentEditorPanel, CardPanel.CONTENT_EDITOR.name());
     }
 
     public void selectPanel(CardPanel panel)

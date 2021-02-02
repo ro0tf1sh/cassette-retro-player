@@ -16,11 +16,13 @@ import java.awt.geom.AffineTransform;
 import java.awt.geom.Area;
 import java.awt.geom.Rectangle2D;
 import java.awt.geom.RoundRectangle2D;
+import java.io.File;
 
 import iamd.cassetteplayer.Cassette;
 import iamd.cassetteplayer.Cassette.Side;
 import iamd.cassetteplayer.model.CassetteLibraryDataModel;
 import iamd.cassetteplayer.CassettePainter;
+import iamd.cassetteplayer.audio.MP3FilePlayerWrapper;
 import iamd.ui.GraphicsPanel;
 import iamd.ui.ScopedAffineTransform;
 
@@ -48,7 +50,7 @@ public class CassetteLibraryWidget extends GraphicsPanel
             }
 
             @Override
-            public void onCasseteSelected(MouseEvent event, Cassette cassette)
+            public void onCasseteClicked(MouseEvent event, Cassette cassette)
             {
                 // Do nothing
             }
@@ -253,5 +255,44 @@ public class CassetteLibraryWidget extends GraphicsPanel
         }
 		
 		this.repaint();
+	}
+
+	public boolean selectCassetteFromFolder(File folder)
+	{
+		Cassette[] cassettes = dataModel.getCassettes();
+		
+		for (int i = 0; i < cassettes.length; i ++)
+		{
+			Cassette cassette = cassettes[i];
+			
+			int eq = 0, df = 0;
+			
+			for (Side side : Side.values())
+			{
+				for (MP3FilePlayerWrapper audioPlayer : cassette.getCassetteSide(side).getAllAudioPlayers())
+				{
+					if (audioPlayer.file != null)
+					{
+						if (audioPlayer.file.getParentFile().equals(folder))
+							eq ++;
+						else
+							df ++;
+					}
+				}
+			}
+			
+			if (eq > 0 && df == 0)
+			{
+				this.hoverCassette = i;
+				return true;
+			}
+		}
+		
+		return false;
+	}
+
+	public void selectLastCassette()
+	{
+		this.hoverCassette = dataModel.getCassettes().length - 1;
 	}
 }

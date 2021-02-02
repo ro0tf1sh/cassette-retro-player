@@ -16,16 +16,21 @@ import java.awt.geom.Rectangle2D;
 import java.awt.geom.RoundRectangle2D;
 import java.awt.image.BufferedImage;
 import java.io.IOException;
+import java.util.ArrayList;
 
 import javax.imageio.ImageIO;
 
 import iamd.cassetteplayer.model.CassetteDesignDataModel;
 import iamd.cassetteplayer.ui.CassettePlayerWidget;
+import iamd.shapetoobj.ObjFile;
+import iamd.shapetoobj.ShapeToObj;
+import iamd.shapetoobj.ShapeToObj.ShapeCycle;
 import iamd.ui.ScopedAffineTransform;
+import utils.Matrix4x4;
 
 public class CassettePainter
 {
-    static final public Dimension CASSETTE_IMAGE_SIZE = new Dimension(792, 496);
+	static final public Dimension CASSETTE_IMAGE_SIZE = new Dimension(792, 496);
 
     static final public BufferedImage CASSETTE_IMAGE;
 
@@ -76,7 +81,19 @@ public class CassettePainter
     
     static final private Rectangle2D.Double CENTER_RECT_CLIP = new Rectangle2D.Double(- 158 / 2, 182, 158, 81);
 
-    BufferedImage image;
+    static final private Point2D[] SCREW_CENTERS = new Point2D[] { new Point2D.Double(   0, 408),
+			 new Point2D.Double( 360,  23),
+			 new Point2D.Double(-360,  23),
+			 new Point2D.Double( 360, 460),
+			 new Point2D.Double(-360, 460), };
+
+    static final private double SCREW_RADIUS = 12.5;
+    
+    static final private Shape LABEL_OUTLINE = createAdvancedSymmetricalShape(349, 33, 364, 32);
+
+	static final private Shape LABEL_HOLE = createAdvancedSymmetricalShape(233, 158, 286, 32);
+
+	BufferedImage image;
     
     public BufferedImage createCassette(Dimension screenSize, AffineTransform tx2, CassetteDesignDataModel cassettePainterDataModel, CassetteSide cassetteSide, int rotation)
     {
@@ -104,7 +121,7 @@ public class CassettePainter
         g2.fill(tx2.createTransformedShape(CASSETTE_OUTLINE));
         
         g2.setColor(Color.white);
-        g2.fill(tx2.createTransformedShape(createAdvancedSymmetricalShape(349, 33, 364, 32)));
+        g2.fill(tx2.createTransformedShape(LABEL_OUTLINE));
 
         g2.setColor(cassettePainterDataModel.getCaseColor());
         g2.fill(tx2.createTransformedShape(createAdvancedSymmetricalShape(350, 32, 362, 32)));
@@ -112,7 +129,7 @@ public class CassettePainter
         g2.setColor(cassettePainterDataModel.getTrapezoidColor());
         g2.fill(tx2.createTransformedShape(CASSETTE_TRAPEZOID));
 
-        Shape labelHole = createAdvancedSymmetricalShape(233, 158, 286, 32);
+        Shape labelHole = LABEL_HOLE;
         Shape labelOutline = createAdvancedSymmetricalShape(340, 38, 357, 32);
         
         Area area2 = new Area(CASSETTE_OUTLINE);
@@ -144,11 +161,10 @@ public class CassettePainter
         g2.setStroke(new BasicStroke((int) (2 * tx2.getScaleX())));
         
         // Central screw
-        createScrew(g2, tx2,    0, 408, 12.5);
-        createScrew(g2, tx2,  360,  23, 12.5);
-        createScrew(g2, tx2, -360,  23, 12.5);
-        createScrew(g2, tx2,  360, 460, 12.5);
-        createScrew(g2, tx2, -360, 460, 12.5);
+        for (Point2D p : SCREW_CENTERS)
+        {
+	        createScrew(g2, tx2, p.getX(), p.getY(), SCREW_RADIUS);
+        }
 
         g2.setColor(Color.black);
         
@@ -355,4 +371,389 @@ public class CassettePainter
     {
         this.image = null;
     }
+
+	public void getShapeCycle(ObjFile objFile)
+	{
+		// Case
+		objFile.useMaterial("case");
+		{
+			AffineTransform at = new AffineTransform();
+			
+			ArrayList<ShapeCycle> outline = new ArrayList<>();
+			
+            outline.addAll(ShapeToObj.createShapeCycle(at.createTransformedShape(CASSETTE_OUTLINE)));
+	        
+            outline.addAll(ShapeToObj.createShapeCycle(at.createTransformedShape(LABEL_OUTLINE)));
+
+	        for (Shape shape : TRAPEZOID_HOLES)
+	            outline.addAll(ShapeToObj.createShapeCycle(at.createTransformedShape(shape)));
+
+	        Ellipse2D.Double screwEllipse = new Ellipse2D.Double(-SCREW_RADIUS, -SCREW_RADIUS, 2 * SCREW_RADIUS, 2 * SCREW_RADIUS);
+	        
+	        for (Point2D center : SCREW_CENTERS)
+	        {
+	        	try (ScopedAffineTransform sat = new ScopedAffineTransform(at))
+	        	{
+	        		at.translate(center.getX(), center.getY());
+	        		
+		            outline.addAll(ShapeToObj.createShapeCycle(at.createTransformedShape(screwEllipse)));
+	        	}
+	        }
+	        
+	        ShapeToObj.sortCyclePaths(outline);
+			
+	        double thickness = 32;
+	        
+			ShapeToObj.writeOBJ(objFile, outline, thickness, -thickness);
+		}
+		
+		// Trapezoid
+		objFile.useMaterial("trapezoid");
+		{
+			AffineTransform at = new AffineTransform();
+			
+			ArrayList<ShapeCycle> outline = new ArrayList<>();
+			
+            outline.addAll(ShapeToObj.createShapeCycle(at.createTransformedShape(CASSETTE_TRAPEZOID)));
+	        
+	        for (Shape shape : TRAPEZOID_HOLES)
+	            outline.addAll(ShapeToObj.createShapeCycle(at.createTransformedShape(shape)));
+
+	        Ellipse2D.Double screwEllipse = new Ellipse2D.Double(-SCREW_RADIUS, -SCREW_RADIUS, 2 * SCREW_RADIUS, 2 * SCREW_RADIUS);
+	        
+	        Point2D center = SCREW_CENTERS[0]; 
+	        {
+	        	try (ScopedAffineTransform sat = new ScopedAffineTransform(at))
+	        	{
+	        		at.translate(center.getX(), center.getY());
+	        		
+		            outline.addAll(ShapeToObj.createShapeCycle(at.createTransformedShape(screwEllipse)));
+	        	}
+	        }
+	        
+	        ShapeToObj.sortCyclePaths(outline);
+			
+	        double thickness = 42;
+	        
+			ShapeToObj.writeOBJ(objFile, outline, thickness, -thickness);
+		}
+				
+		// Label hole
+		objFile.useMaterial("label_hole");
+		{
+			AffineTransform at = new AffineTransform();
+			
+			ArrayList<ShapeCycle> outline = new ArrayList<>();
+
+            outline.addAll(ShapeToObj.createShapeCycle(at.createTransformedShape(LABEL_HOLE)));
+	        
+            outline.addAll(ShapeToObj.createShapeCycle(at.createTransformedShape(CENTER_RECT_CLIP)));
+
+	        for (int i = 0; i < 2; i ++)
+	        {
+	        	try (ScopedAffineTransform sat = new ScopedAffineTransform(at))
+	        	{
+		            at.translate((i == 0 ? 1 : -1) * SPOOL_CENTER.getX(), SPOOL_CENTER.getY());
+		            
+		            outline.addAll(ShapeToObj.createShapeCycle(at.createTransformedShape(SPOOL_CIRCLE)));
+	        	}
+	        }
+
+	        ShapeToObj.sortCyclePaths(outline);
+			
+	        double thickness = 32;
+	        
+			ShapeToObj.writeOBJ(objFile, outline, thickness, -thickness);
+		}
+
+		// Label
+		objFile.useMaterial("label");
+		{
+			AffineTransform at = new AffineTransform();
+			
+			ArrayList<ShapeCycle> outline = new ArrayList<>();
+
+            outline.addAll(ShapeToObj.createShapeCycle(at.createTransformedShape(LABEL_OUTLINE.getBounds2D())));
+	        
+            outline.addAll(ShapeToObj.createShapeCycle(at.createTransformedShape(CENTER_RECT_CLIP)));
+
+	        for (int i = 0; i < 2; i ++)
+	        {
+	        	try (ScopedAffineTransform sat = new ScopedAffineTransform(at))
+	        	{
+		            at.translate((i == 0 ? 1 : -1) * SPOOL_CENTER.getX(), SPOOL_CENTER.getY());
+		            
+		            outline.addAll(ShapeToObj.createShapeCycle(at.createTransformedShape(SPOOL_CIRCLE)));
+	        	}
+	        }
+
+	        ShapeToObj.sortCyclePaths(outline);
+			
+	        double thickness = 30;
+	        
+			ShapeToObj.writeOBJ(objFile, outline, thickness, -thickness);
+		}
+
+		// Spool internal part
+		objFile.useMaterial("spool_internal_part");
+		{
+			AffineTransform at = new AffineTransform();
+			
+			ArrayList<ShapeCycle> outline = new ArrayList<>();
+
+			final double SPOOL_INNER_RADIUS = 40;
+			
+			Rectangle2D.Double hiddenSpoolRect = new Rectangle2D.Double(-1.2 * SPOOL_INNER_RADIUS, -1.2 * SPOOL_INNER_RADIUS, 2 * 1.2 * SPOOL_INNER_RADIUS, 2 * 1.2 * SPOOL_INNER_RADIUS);
+			
+        	Ellipse2D.Double tapeInnerEllipse = new Ellipse2D.Double(-SPOOL_INNER_RADIUS, -SPOOL_INNER_RADIUS, 2 * SPOOL_INNER_RADIUS, 2 * SPOOL_INNER_RADIUS);
+        	
+	        for (int i = 0; i < 2; i ++)
+	        {
+	        	try (ScopedAffineTransform sat = new ScopedAffineTransform(at))
+	        	{
+		            at.translate((i == 0 ? 1 : -1) * SPOOL_CENTER.getX(), SPOOL_CENTER.getY());
+		            
+		            outline.addAll(ShapeToObj.createShapeCycle(at.createTransformedShape(hiddenSpoolRect)));
+		            
+		            outline.addAll(ShapeToObj.createShapeCycle(at.createTransformedShape(tapeInnerEllipse)));
+	        	}
+	        }
+	        
+	        ShapeToObj.sortCyclePaths(outline);
+			
+	        double thickness = 10;
+	        
+			ShapeToObj.writeOBJ(objFile, outline, thickness, -thickness);
+		}
+
+		// Spool medium part
+		objFile.useMaterial("spool_medium_part");
+		{
+			AffineTransform at = new AffineTransform();
+			
+			ArrayList<ShapeCycle> outline = new ArrayList<>();
+
+			final double SPOOL_INNER_RADIUS = 40;
+			
+			Rectangle2D.Double hiddenSpoolRect = new Rectangle2D.Double(-1.2 * SPOOL_INNER_RADIUS, -1.2 * SPOOL_INNER_RADIUS, 2 * 1.2 * SPOOL_INNER_RADIUS, 2 * 1.2 * SPOOL_INNER_RADIUS);
+			
+        	Ellipse2D.Double tapeInnerEllipse = new Ellipse2D.Double(-TAPE_MIN_SIZE, -TAPE_MIN_SIZE, 2 * TAPE_MIN_SIZE, 2 * TAPE_MIN_SIZE);
+        	
+	        for (int i = 0; i < 2; i ++)
+	        {
+	        	try (ScopedAffineTransform sat = new ScopedAffineTransform(at))
+	        	{
+		            at.translate((i == 0 ? 1 : -1) * SPOOL_CENTER.getX(), SPOOL_CENTER.getY());
+		            
+		            outline.addAll(ShapeToObj.createShapeCycle(at.createTransformedShape(hiddenSpoolRect)));
+		            
+		            outline.addAll(ShapeToObj.createShapeCycle(at.createTransformedShape(tapeInnerEllipse)));
+	        	}
+	        }
+
+	        ShapeToObj.sortCyclePaths(outline);
+			
+	        double thickness = 20;
+	        
+			ShapeToObj.writeOBJ(objFile, outline, thickness, -thickness);
+		}
+
+		// Spool outer part
+		objFile.useMaterial("spool_outer_part");
+		{
+			AffineTransform at = new AffineTransform();
+			
+			for (int i = 0; i < 2; i ++)
+	        {
+				ArrayList<ShapeCycle> outline = new ArrayList<>();
+
+	        	Ellipse2D.Double tapeInnerEllipse = new Ellipse2D.Double(-TAPE_MIN_SIZE, -TAPE_MIN_SIZE, 2 * TAPE_MIN_SIZE, 2 * TAPE_MIN_SIZE);
+	        	
+		        try (ScopedAffineTransform sat = new ScopedAffineTransform(at))
+	        	{
+		            at.translate((i == 0 ? 1 : -1) * SPOOL_CENTER.getX(), SPOOL_CENTER.getY());
+		            
+		            double tapeMaxSize = i == 0 ? TAPE_MAX_SIZE : 1.01 * TAPE_MIN_SIZE;
+		            
+		            Ellipse2D.Double tapeOuterEllipse = new Ellipse2D.Double(-tapeMaxSize, -tapeMaxSize, 2 * tapeMaxSize, 2 * tapeMaxSize);
+					
+		            outline.addAll(ShapeToObj.createShapeCycle(at.createTransformedShape(tapeOuterEllipse)));
+		            
+		            outline.addAll(ShapeToObj.createShapeCycle(at.createTransformedShape(tapeInnerEllipse)));
+	        	}
+
+		        ShapeToObj.sortCyclePaths(outline);
+				
+		        double thickness = 20;
+		        
+				ShapeToObj.writeOBJ(objFile, outline, thickness, -thickness);
+	        }
+		}
+
+		// Screw holes
+        objFile.useMaterial("screw_holes");
+		{
+			AffineTransform at = new AffineTransform();
+			
+			ArrayList<ShapeCycle> outline = new ArrayList<>();
+			
+			Rectangle2D.Double screwEllipse = new Rectangle2D.Double(-SCREW_RADIUS, -SCREW_RADIUS, 2 * SCREW_RADIUS, 2 * SCREW_RADIUS);
+	        
+			boolean first = true;
+	        
+	        for (Point2D center : SCREW_CENTERS)
+	        {
+	        	if (first)
+	        	{
+	        		first = false;
+	        		continue;
+	        	}
+	        	
+	        	try (ScopedAffineTransform sat = new ScopedAffineTransform(at))
+	        	{
+	        		at.translate(center.getX(), center.getY());
+	        		
+		            outline.addAll(ShapeToObj.createShapeCycle(at.createTransformedShape(screwEllipse)));
+	        	}
+	        }
+	        
+	        ShapeToObj.sortCyclePaths(outline);
+			
+	        double thickness = 24;
+	        
+			ShapeToObj.writeOBJ(objFile, outline, thickness, -thickness);
+		}
+		
+		// Screws
+        objFile.useMaterial("screws");
+		{
+			AffineTransform at = new AffineTransform();
+			
+			ArrayList<ShapeCycle> outline = new ArrayList<>();
+			
+			Rectangle2D.Double screwEllipse1 = new Rectangle2D.Double(-SCREW_RADIUS, -SCREW_RADIUS, 2 * SCREW_RADIUS, 2 * SCREW_RADIUS);
+
+			Rectangle2D.Double screwEllipse2 = new Rectangle2D.Double(-0.9 * SCREW_RADIUS, -0.2 * SCREW_RADIUS, 2 * 0.9 * SCREW_RADIUS, 2 * 0.2 * SCREW_RADIUS);
+			
+			boolean first = true;
+	        
+	        for (Point2D center : SCREW_CENTERS)
+	        {
+	        	if (first)
+	        	{
+	        		first = false;
+	        		continue;
+	        	}
+	        	
+	        	try (ScopedAffineTransform sat = new ScopedAffineTransform(at))
+	        	{
+	        		at.translate(center.getX(), center.getY());
+	        		
+		            outline.addAll(ShapeToObj.createShapeCycle(at.createTransformedShape(screwEllipse1)));
+		        	
+		        	try (ScopedAffineTransform sat1 = new ScopedAffineTransform(at))
+		        	{
+		        		at.rotate(Math.PI / 4);
+		        		
+			            outline.addAll(ShapeToObj.createShapeCycle(at.createTransformedShape(screwEllipse2)));
+		        	}
+	        	}
+	        }
+	        
+	        ShapeToObj.sortCyclePaths(outline);
+			
+	        double thickness = 28;
+	        
+			ShapeToObj.writeOBJ(objFile, outline, thickness, -thickness);
+		}
+
+		// Central screw hole
+		{
+			AffineTransform at = new AffineTransform();
+			
+			ArrayList<ShapeCycle> outline = new ArrayList<>();
+			
+			Rectangle2D.Double screwEllipse = new Rectangle2D.Double(-SCREW_RADIUS, -SCREW_RADIUS, 2 * SCREW_RADIUS, 2 * SCREW_RADIUS);
+	        
+			Point2D center = SCREW_CENTERS[0];
+	        {
+	        	try (ScopedAffineTransform sat = new ScopedAffineTransform(at))
+	        	{
+	        		at.translate(center.getX(), center.getY());
+	        		
+		            outline.addAll(ShapeToObj.createShapeCycle(at.createTransformedShape(screwEllipse)));
+	        	}
+	        }
+	        
+	        ShapeToObj.sortCyclePaths(outline);
+			
+	        double thickness = 34;
+	        
+			ShapeToObj.writeOBJ(objFile, outline, thickness, -thickness);
+		}
+		
+		// Central screw
+		{
+			AffineTransform at = new AffineTransform();
+			
+			ArrayList<ShapeCycle> outline = new ArrayList<>();
+			
+			Rectangle2D.Double screwEllipse1 = new Rectangle2D.Double(-SCREW_RADIUS, -SCREW_RADIUS, 2 * SCREW_RADIUS, 2 * SCREW_RADIUS);
+
+			Rectangle2D.Double screwEllipse2 = new Rectangle2D.Double(-0.9 * SCREW_RADIUS, -0.2 * SCREW_RADIUS, 2 * 0.9 * SCREW_RADIUS, 2 * 0.2 * SCREW_RADIUS);
+	        
+	        Point2D center = SCREW_CENTERS[0];
+	        {
+	        	try (ScopedAffineTransform sat = new ScopedAffineTransform(at))
+	        	{
+	        		at.translate(center.getX(), center.getY());
+	        		
+		            outline.addAll(ShapeToObj.createShapeCycle(at.createTransformedShape(screwEllipse1)));
+		        	
+		        	try (ScopedAffineTransform sat1 = new ScopedAffineTransform(at))
+		        	{
+		        		at.rotate(Math.PI / 4);
+		        		
+			            outline.addAll(ShapeToObj.createShapeCycle(at.createTransformedShape(screwEllipse2)));
+		        	}
+	        	}
+	        }
+	        
+	        ShapeToObj.sortCyclePaths(outline);
+			
+	        double thickness = 38;
+	        
+			ShapeToObj.writeOBJ(objFile, outline, thickness, -thickness);
+		}
+		
+		objFile.useMaterial("spool_sticks");
+		
+		for (int r = 0; r < 6; r ++)
+		{
+	        for (int i = 0; i < 2; i ++)
+	        {
+	        	Matrix4x4 m = new Matrix4x4();
+			        
+				AffineTransform at = new AffineTransform();
+	
+				ArrayList<ShapeCycle> outline = new ArrayList<>();
+				
+				double radius = 5;
+				
+				Ellipse2D.Double spoolStick = new Ellipse2D.Double(-radius, -radius, 2 * radius, 2 * radius);
+				
+		        outline.addAll(ShapeToObj.createShapeCycle(at.createTransformedShape(spoolStick)));
+				
+		        ShapeToObj.sortCyclePaths(outline);
+		        
+		        m.rotateX(Math.PI / 2);
+		        
+		        m.rotateZ(r * Math.PI / 3);
+
+	            m.translate((i == 0 ? 1 : -1) * SPOOL_CENTER.getX(), SPOOL_CENTER.getY());
+	            
+				ShapeToObj.writeOBJ(objFile, outline, 42, 30, m);
+	        }
+		}
+	}
 }

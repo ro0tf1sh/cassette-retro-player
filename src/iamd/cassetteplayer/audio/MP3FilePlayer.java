@@ -3,8 +3,6 @@ package iamd.cassetteplayer.audio;
 import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
 import java.io.File;
-import java.io.FileInputStream;
-import java.io.FileNotFoundException;
 import java.io.IOException;
 import java.io.InputStream;
 import java.util.ArrayList;
@@ -55,20 +53,14 @@ public class MP3FilePlayer
     
     private Thread thread;
 
-    public static MP3FilePlayer createFromFile(CassettePlayerDataModel playerDataModel, File path) throws FileNotFoundException, IOException, JavaLayerException, CannotReadException, TagException, ReadOnlyFileException, InvalidAudioFrameException
-    {
-        try (FileInputStream fis = new FileInputStream(path))
-        {
-            return new MP3FilePlayer(playerDataModel, path, fis, -1);
-        }
-    }
-    
     public MP3FilePlayer(CassettePlayerDataModel playerDataModel, File file, InputStream fis, double frameTime) throws IOException, JavaLayerException, CannotReadException, TagException, ReadOnlyFileException, InvalidAudioFrameException
     {
         this.playerDataModel = playerDataModel;
         
         if (file != null)
         {
+        	System.out.println("Creating MP3FilePlayer instance for " + file);
+        	
             AudioFile f = AudioFileIO.read(file);
             Tag tag = f.getTag();
             this.file = file;
@@ -252,7 +244,7 @@ public class MP3FilePlayer
         }
     }
 
-    private void setTotalFrameCount(int frameCount)
+    void setTotalFrameCount(int frameCount)
     {
         this.frameCount = frameCount;
     }
@@ -309,21 +301,6 @@ public class MP3FilePlayer
     public void debug()
     {
         System.out.println(this.getCurrentFrame() + "/" + this.getTotalFrameCount() + " " + this.artist + " " + this.album + " " + this.title);
-    }
-
-    public static MP3FilePlayer createNoise(CassettePlayerDataModel playerDataModel, int maxTotalFrame) throws IOException, JavaLayerException, CannotReadException, TagException, ReadOnlyFileException, InvalidAudioFrameException
-    {
-        try (InputStream is = MP3FilePlayer.class.getResourceAsStream("brownnoise.mp3"))
-        {
-            double frameTime = 0.026122448979591834;
-            
-            MP3FilePlayer mp3FilePlayer = new MP3FilePlayer(playerDataModel, null, is, frameTime);
-    
-            if (mp3FilePlayer.getTotalFrameCount() > maxTotalFrame)
-                mp3FilePlayer.setTotalFrameCount(maxTotalFrame);
-            
-            return mp3FilePlayer;
-        }
     }
 
     public double getTrackLength()

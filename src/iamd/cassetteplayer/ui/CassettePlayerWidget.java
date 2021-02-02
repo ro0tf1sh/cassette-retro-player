@@ -7,6 +7,8 @@ import java.awt.event.ActionEvent;
 import java.awt.event.ActionListener;
 import java.awt.event.ComponentAdapter;
 import java.awt.event.ComponentEvent;
+import java.awt.event.MouseAdapter;
+import java.awt.event.MouseEvent;
 import java.awt.event.MouseWheelEvent;
 import java.awt.event.MouseWheelListener;
 import java.awt.geom.AffineTransform;
@@ -31,6 +33,8 @@ public class CassettePlayerWidget extends GraphicsPanel
     public interface Listener
     {
         public void autoStop();
+        
+        public void onCassetteClicked(MouseEvent e);
     }
     
     final private ArrayList<Listener> listeners = new ArrayList<Listener>();
@@ -93,6 +97,16 @@ public class CassettePlayerWidget extends GraphicsPanel
             }
         });
         
+        this.addMouseListener(new MouseAdapter()
+        {
+			@Override
+			public void mouseReleased(MouseEvent e) 
+			{
+				for (Listener listener : CassettePlayerWidget.this.listeners)
+					listener.onCassetteClicked(e);
+			}
+		});
+        
         this.addComponentListener(new ComponentAdapter()
         {
             @Override
@@ -133,7 +147,7 @@ public class CassettePlayerWidget extends GraphicsPanel
     
     public void setCassete(Cassette cassette)
     {
-        if (libraryDataModel.getCurrentCassette() != null)
+        if (this.libraryDataModel.getCurrentCassette() != null)
             this.libraryDataModel.getCurrentCassette().invalidateCache();
     }
     

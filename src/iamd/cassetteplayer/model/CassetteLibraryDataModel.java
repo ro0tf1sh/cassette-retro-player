@@ -11,7 +11,7 @@ public class CassetteLibraryDataModel
     {
         public void onCasseteListUpdated();
 
-        public void onCasseteSelected(MouseEvent event, Cassette cassette);
+        public void onCasseteClicked(MouseEvent event, Cassette cassette);
     }
     
     final private ArrayList<Listener> listeners = new ArrayList<Listener>();
@@ -64,6 +64,6 @@ public class CassetteLibraryDataModel
         this.currentCassetteIndex = index;
         
         for (Listener listener : this.listeners)
-            listener.onCasseteSelected(event, this.getCurrentCassette());
+            listener.onCasseteClicked(event, this.getCurrentCassette());
     }
 }

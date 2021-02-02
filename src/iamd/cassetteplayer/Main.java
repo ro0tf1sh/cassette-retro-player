@@ -34,7 +34,8 @@ import iamd.cassetteplayer.model.CassetteLibraryDataModel;
 import iamd.cassetteplayer.model.CassettePlayerDataModel;
 import iamd.cassetteplayer.model.CassettePlayerDataModel.Status;
 import iamd.cassetteplayer.serialize.CassetteLibrarySerialization;
-import iamd.cassetteplayer.ui.CassetteEditorWidget;
+import iamd.cassetteplayer.ui.CassetteContentEditorWidget;
+import iamd.cassetteplayer.ui.CassetteDesignEditorWidget;
 import iamd.cassetteplayer.ui.CassettePlayerButtonWidget;
 import iamd.cassetteplayer.ui.CassettePlayerWidget;
 import iamd.cassetteplayer.ui.CustomJToggleButton;
@@ -68,7 +69,7 @@ public class Main
         
         MainWindow main = new MainWindow(libraryDataModel, playerDataModel);
 
-        new FileDrop(main.libraryWidget, new FileDrop.Listener()
+        FileDrop.Listener fileDropListener = new FileDrop.Listener()
         {
             @Override
             public void filesDropped(File[] audioFiles)
@@ -124,7 +125,9 @@ public class Main
                     }
                 }
             }
-        });
+        };
+        
+		new FileDrop(main.libraryWidget, fileDropListener);
 
         libraryDataModel.addListener(new CassetteLibraryDataModel.Listener()
         {
@@ -135,25 +138,39 @@ public class Main
             }
 
             @Override
-            public void onCasseteSelected(MouseEvent e, Cassette cassette)
+            public void onCasseteClicked(MouseEvent e, Cassette cassette)
             {
                 if (e != null && e.isPopupTrigger())
                 {
                     JPopupMenu menu = new JPopupMenu();
                     
-                    JMenuItem editMenuItem = new JMenuItem("Edit...");
-                    JMenuItem deleteMenuItem = new JMenuItem("Delete...");
+                    JMenuItem editDesignMenuItem = new JMenuItem("Edit case design...");
+                    JMenuItem editContentMenuItem = new JMenuItem("Edit content...");
+                    JMenuItem deleteMenuItem = new JMenuItem("Delete");
                     
-                    menu.add(editMenuItem);
+                    menu.add(editDesignMenuItem);
                     
-                    editMenuItem.addActionListener(new ActionListener()
+                    editDesignMenuItem.addActionListener(new ActionListener()
                     {
                         @Override
                         public void actionPerformed(ActionEvent e)
                         {
-                            main.editorWidget.setCassette(cassette);
+                            main.designEditorWidget.setCassette(cassette);
                             
-                            main.selectPanel(CardPanel.EDITOR);
+                            main.selectPanel(CardPanel.DESIGN_EDITOR);
+                        }
+                    });
+
+                    menu.add(editContentMenuItem);
+                    
+                    editContentMenuItem.addActionListener(new ActionListener()
+                    {
+                        @Override
+                        public void actionPerformed(ActionEvent e)
+                        {
+                            main.contentEditorWidget.setCassette(cassette);
+                            
+                            main.selectPanel(CardPanel.CONTENT_EDITOR);
                         }
                     });
                     
@@ -172,6 +189,8 @@ public class Main
                 }
                 else
                 {
+                	playerDataModel.setStatus(Status.STOP);
+                	
                     main.playerWidget.setCassete(cassette);
                     
                     if (!playerDataModel.setMasterGain(main.playerWidget.masterGainWidget.slider.getValue()))
@@ -241,6 +260,32 @@ public class Main
                 playerDataModel.setStatus(Status.STOP);
                 
                 main.playerButtonWidget.popAllButtons();
+            }
+
+			@Override
+			public void onCassetteClicked(MouseEvent e)
+			{
+				if (e.isPopupTrigger())
+				{
+					JPopupMenu menu = new JPopupMenu();
+	                
+	                JMenuItem editDesignMenuItem = new JMenuItem("Edit case design...");
+	                
+	                menu.add(editDesignMenuItem);
+	                
+	                editDesignMenuItem.addActionListener(new ActionListener()
+	                {
+	                    @Override
+	                    public void actionPerformed(ActionEvent e)
+	                    {
+	                        main.designEditorWidget.setCassette(libraryDataModel.getCurrentCassette());
+	                        
+	                        main.selectPanel(CardPanel.DESIGN_EDITOR);
+	                    }
+	                });
+	                
+	                menu.show(e.getComponent(), e.getX(), e.getY());
+				}
             }
         });
         
@@ -341,7 +386,7 @@ public class Main
                 {
                     Cassette currentCassette = libraryDataModel.getCurrentCassette();
                     
-                    playerDataModel.setStatus(Status.STOP);
+                    playerDataModel.setStatus(Status.MENU);
                     
                     currentCassette.stop();
                     
@@ -400,12 +445,27 @@ public class Main
 
         });
         
-        main.editorWidget.addListener(new CassetteEditorWidget.Listener()
+        main.designEditorWidget.addListener(new CassetteDesignEditorWidget.Listener()
         {
             @Override
             public void onLeave()
             {
-                main.selectPanel(CardPanel.LIBRARY);
+            	if (playerDataModel.getStatus() == Status.MENU)
+            		main.selectPanel(CardPanel.LIBRARY);
+            	else
+            		main.selectPanel(CardPanel.PLAYER);
+            }
+        });
+
+        main.contentEditorWidget.addListener(new CassetteContentEditorWidget.Listener()
+        {
+            @Override
+            public void onLeave()
+            {
+            	if (playerDataModel.getStatus() == Status.MENU)
+            		main.selectPanel(CardPanel.LIBRARY);
+            	else
+            		main.selectPanel(CardPanel.PLAYER);
             }
         });
         
@@ -415,7 +475,7 @@ public class Main
         
         JFrame frame = new JFrame("Cassette Retro Player " + VERSION);
         frame.setIconImage(CassettePainter.CASSETTE_IMAGE);
-        frame.setSize(new Dimension(600, 600));
+        frame.setSize(new Dimension(800, 800));
         frame.setDefaultCloseOperation(JFrame.EXIT_ON_CLOSE);
         frame.setLocationByPlatform(true);
         frame.add(main);
@@ -501,6 +561,23 @@ public class Main
 				}
 			}
 		});
+        
+        if (args.length == 1)
+    	{
+        	File file = new File(args[0]);
+        	
+        	if (file.isDirectory())
+        	{
+        		if (!main.libraryWidget.selectCassetteFromFolder(file))
+        		{
+        			fileDropListener.filesDropped(new File[] { file });
+
+        			main.libraryWidget.selectLastCassette();
+        		}
+        		
+        		main.libraryWidget.openCurrentCassette();
+        	}
+    	}
         
         frame.setMinimumSize(new Dimension(
                 7 * CustomJToggleButton.BUTTON_IMAGE.getWidth(),

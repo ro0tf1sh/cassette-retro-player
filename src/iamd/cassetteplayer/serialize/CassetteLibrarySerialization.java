@@ -20,7 +20,8 @@ import iamd.cassetteplayer.Cassette;
 import iamd.cassetteplayer.Cassette.Side;
 import iamd.cassetteplayer.CassetteDesign;
 import iamd.cassetteplayer.CassetteSide;
-import iamd.cassetteplayer.audio.MP3FilePlayer;
+import iamd.cassetteplayer.audio.MP3FilePlayerWrapper;
+import iamd.cassetteplayer.audio.MP3FilePlayerWrapper.MP3CachedData;
 import iamd.cassetteplayer.model.CassetteLibraryDataModel;
 import iamd.cassetteplayer.model.CassettePlayerDataModel;
 import iamd.ui.ErrorMessage;
@@ -64,10 +65,10 @@ public class CassetteLibrarySerialization
     {
         JSONArray trackList = new JSONArray();
         
-        for (MP3FilePlayer filePlayer : cassetteSideA.getAllAudioPlayers())
+        for (MP3FilePlayerWrapper filePlayer : cassetteSideA.getAllAudioPlayers())
         {
             if (filePlayer.file != null)
-                trackList.put(filePlayer.file.getAbsolutePath());
+                trackList.put(filePlayer.getKnownFile().toJSONObject());
         }
 
         JSONObject side = new JSONObject();
@@ -145,13 +146,13 @@ public class CassetteLibrarySerialization
                 JSONObject sideA = cassette.getJSONObject("sideA");
                 JSONObject sideB = cassette.getJSONObject("sideB");
                 
-                ArrayList<File> audioFilesA = new ArrayList<>();
-                for (Object file : sideA.getJSONArray("tracks"))
-                    audioFilesA.add(new File((String) file));
+                ArrayList<MP3CachedData> audioFilesA = new ArrayList<>();
+                for (Object trackObject : sideA.getJSONArray("tracks"))
+                    audioFilesA.add(new MP3CachedData((JSONObject) trackObject));
                 
-                ArrayList<File> audioFilesB = new ArrayList<>();
-                for (Object file : sideB.getJSONArray("tracks"))
-                    audioFilesB.add(new File((String) file));
+                ArrayList<MP3CachedData> audioFilesB = new ArrayList<>();
+                for (Object trackObject : sideB.getJSONArray("tracks"))
+                    audioFilesB.add(new MP3CachedData((JSONObject) trackObject));
 
                 iamd.cassetteplayer.Cassette inputCassette = new Cassette(playerDataModel, audioFilesA, audioFilesB);
 

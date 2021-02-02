@@ -4,13 +4,13 @@ import java.io.IOException;
 import java.util.ArrayList;
 
 import iamd.cassetteplayer.Cassette.Side;
-import iamd.cassetteplayer.audio.MP3FilePlayer;
+import iamd.cassetteplayer.audio.MP3FilePlayerWrapper;
 import iamd.ui.ErrorMessage;
 import javazoom.jl.decoder.JavaLayerException;
 
 public class CassetteSide
 {
-    final private ArrayList<MP3FilePlayer> audioPlayers = new ArrayList<>();
+    final private ArrayList<MP3FilePlayerWrapper> audioPlayers = new ArrayList<>();
     
     final public Side side;
     protected String headerLine, bodyText;
@@ -26,7 +26,7 @@ public class CassetteSide
     
     public void initialize()
     {
-        MP3FilePlayer.Listener audioPlayerListener = new MP3FilePlayer.Listener()
+        MP3FilePlayerWrapper.Listener audioPlayerListener = new MP3FilePlayerWrapper.Listener()
         {
             @Override
             public void onStop()
@@ -53,16 +53,16 @@ public class CassetteSide
         this.autoWritePrintedText();
     }
 
-    public ArrayList<MP3FilePlayer> getAudioPlayers()
+    public ArrayList<MP3FilePlayerWrapper> getAudioPlayers()
     {
         return this.audioPlayers;
     }
 
-    public ArrayList<MP3FilePlayer> getAudioPlayersWithNoNoise()
+    public ArrayList<MP3FilePlayerWrapper> getAudioPlayersWithNoNoise()
     {
-        ArrayList<MP3FilePlayer> audioPlayersCopy = new ArrayList<>();
+        ArrayList<MP3FilePlayerWrapper> audioPlayersCopy = new ArrayList<>();
 
-        for (MP3FilePlayer audioPlayer : this.audioPlayers)
+        for (MP3FilePlayerWrapper audioPlayer : this.audioPlayers)
         {
             if (audioPlayer.file != null)
                 audioPlayersCopy.add(audioPlayer);
@@ -77,32 +77,32 @@ public class CassetteSide
 
         if (!this.audioPlayers.isEmpty())
         {
-            String commonArtist = this.audioPlayers.get(0).artist;
-            String commonAlbum = this.audioPlayers.get(0).album;
-            String commonYear = this.audioPlayers.get(0).year;
+            String commonArtist = this.audioPlayers.get(0).getArtist();
+            String commonAlbum = this.audioPlayers.get(0).getAlbum();
+            String commonYear = this.audioPlayers.get(0).getYear();
             
             if (commonYear != null && commonYear.length() <= 1)
             	commonYear = null;
             
             String bodyText = null;
             
-            for (MP3FilePlayer audioPlayer : this.audioPlayers)
+            for (MP3FilePlayerWrapper audioPlayer : this.audioPlayers)
             {
-                if (audioPlayer.artist != null && commonArtist != null && !audioPlayer.artist.equals(commonArtist))
+                if (audioPlayer.getArtist() != null && commonArtist != null && !audioPlayer.getArtist().equals(commonArtist))
                     commonArtist = null;
 
-                if (audioPlayer.album != null && commonAlbum != null && !audioPlayer.album.equals(commonAlbum))
+                if (audioPlayer.getAlbum() != null && commonAlbum != null && !audioPlayer.getAlbum().equals(commonAlbum))
                     commonAlbum = null;
                 
-                if (audioPlayer.year != null && audioPlayer.year.length() > 1 && commonYear != null && !audioPlayer.year.equals(commonYear))
+                if (audioPlayer.getYear() != null && audioPlayer.getYear().length() > 1 && commonYear != null && !audioPlayer.getYear().equals(commonYear))
                 	commonYear = null;
                 
-                if (audioPlayer.title != null)
+                if (audioPlayer.getTitle() != null)
                 {
                     if (bodyText == null)
-                        bodyText = audioPlayer.title;
+                        bodyText = audioPlayer.getTitle();
                     else
-                        bodyText += " - " + audioPlayer.title;
+                        bodyText += " - " + audioPlayer.getTitle();
                 }
             }
             
@@ -118,8 +118,8 @@ public class CassetteSide
             if (commonYear != null)
             	headerLine += " (" + commonYear + ")";
             
-            this.qualityBitRate = this.audioPlayers.get(0).bitrate;
-            this.qualityChannel = this.audioPlayers.get(0).channels;
+            this.qualityBitRate = this.audioPlayers.get(0).getBitRate();
+            this.qualityChannel = this.audioPlayers.get(0).getChannel();
             this.headerLine = headerLine;
             this.bodyText = bodyText;
         }
@@ -176,12 +176,12 @@ public class CassetteSide
         this.bodyText = bodyText;
     }
 
-    public MP3FilePlayer[] getAllAudioPlayers()
+    public MP3FilePlayerWrapper[] getAllAudioPlayers()
     {
-        return this.audioPlayers.toArray(new MP3FilePlayer[0]);
+        return this.audioPlayers.toArray(new MP3FilePlayerWrapper[0]);
     }
     
-    private MP3FilePlayer getAudioPlayer()
+    private MP3FilePlayerWrapper getAudioPlayer()
     {
         if (this.currentAudioPlayer == this.audioPlayers.size())
             return null;
@@ -196,7 +196,7 @@ public class CassetteSide
 
     public boolean ffwd() throws JavaLayerException, IOException, InterruptedException
     {
-        MP3FilePlayer audioPlayer = this.getAudioPlayer();
+        MP3FilePlayerWrapper audioPlayer = this.getAudioPlayer();
         
         if (audioPlayer == null)
             return false;
@@ -218,7 +218,7 @@ public class CassetteSide
 
     public boolean rwnd() throws IOException, InterruptedException
     {
-        MP3FilePlayer audioPlayer = this.getAudioPlayer();
+        MP3FilePlayerWrapper audioPlayer = this.getAudioPlayer();
         
         if (audioPlayer == null)
             return false;
@@ -239,7 +239,7 @@ public class CassetteSide
 
     public boolean play() throws IOException, JavaLayerException
     {
-        MP3FilePlayer audioPlayer = this.getAudioPlayer();
+        MP3FilePlayerWrapper audioPlayer = this.getAudioPlayer();
         
         if (audioPlayer == null)
             return false;
@@ -261,7 +261,7 @@ public class CassetteSide
 
     public void stop() throws IOException, InterruptedException
     {
-        MP3FilePlayer audioPlayer = this.getAudioPlayer();
+        MP3FilePlayerWrapper audioPlayer = this.getAudioPlayer();
         
         if (audioPlayer == null)
             return;
@@ -271,7 +271,7 @@ public class CassetteSide
 
     public void debug()
     {
-        MP3FilePlayer audioPlayer = this.getAudioPlayer();
+        MP3FilePlayerWrapper audioPlayer = this.getAudioPlayer();
         
         if (audioPlayer == null)
             return;
@@ -283,7 +283,7 @@ public class CassetteSide
     {
         int allPreviousFrameCounts = 0;
         
-        for (MP3FilePlayer audioPlayer : this.audioPlayers)
+        for (MP3FilePlayerWrapper audioPlayer : this.audioPlayers)
             allPreviousFrameCounts += audioPlayer.getTotalFrameCount();
         
         return allPreviousFrameCounts;
@@ -296,7 +296,7 @@ public class CassetteSide
         for (int i = 0; i < this.currentAudioPlayer; i ++)
             allPreviousFrameCounts += this.audioPlayers.get(i).getTotalFrameCount();
             
-        MP3FilePlayer audioPlayer = this.getAudioPlayer();
+        MP3FilePlayerWrapper audioPlayer = this.getAudioPlayer();
         
         if (audioPlayer != null)
             allPreviousFrameCounts += audioPlayer.getCurrentFrame();
@@ -308,7 +308,7 @@ public class CassetteSide
     {
         this.currentAudioPlayer = 0;
         
-        for (MP3FilePlayer audioPlayer : this.audioPlayers)
+        for (MP3FilePlayerWrapper audioPlayer : this.audioPlayers)
         {
             if (frame > audioPlayer.getTotalFrameCount())
             {
@@ -329,7 +329,7 @@ public class CassetteSide
     {
         double totalLength = 0;
         
-        for (MP3FilePlayer player : this.getAllAudioPlayers())
+        for (MP3FilePlayerWrapper player : this.getAllAudioPlayers())
             totalLength += player.getTrackLength();
         
         return (int) Math.round(totalLength);

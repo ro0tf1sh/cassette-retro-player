@@ -24,13 +24,8 @@ import iamd.cassetteplayer.model.CassettePlayerDataModel;
 import iamd.ui.ErrorMessage;
 import javazoom.jl.decoder.JavaLayerException;
 
-public class MP3FilePlayer
+public class MP3FilePlayer implements TrackPlayer
 {
-    public interface Listener
-    {
-        public void onStop();
-    }
-    
     final private ArrayList<Listener> listeners = new ArrayList<Listener>();
 
     public void addListener(Listener listener)
@@ -59,8 +54,6 @@ public class MP3FilePlayer
         
         if (file != null)
         {
-        	System.out.println("Creating MP3FilePlayer instance for " + file);
-        	
             AudioFile f = AudioFileIO.read(file);
             Tag tag = f.getTag();
             this.file = file;
@@ -135,14 +128,22 @@ public class MP3FilePlayer
             InputStream inputStream = new ByteArrayInputStream(this.mediaContent);
 
             this.player = new AudioPlayer(inputStream);
+            // Fork: the blank tape (no file) is never levelled
+            this.player.gain = Loudness.getFactor(this.file);
             
             for (int i = 0; i < this.currentFrame - 1; i ++)
                 this.player.skipFrame();
             
+            final int firstFrame = this.currentFrame, lastFrame = this.frameCount;
+
             this.thread = new Thread()
             {
                 public void run()
                 {
+                    // Fork: this thread and its player, to tell later whether the track was stopped
+                    // (and maybe started again) in the meantime
+                    final Thread self = this;
+                    final AudioPlayer player = MP3FilePlayer.this.player;
                     CassettePlayerDataModel.Listener playerDataModelListener = null;
                     
                     try
@@ -177,7 +178,7 @@ public class MP3FilePlayer
                         if (masterGain != -2)
                         	playerDataModelListener.onMasterGainChanged(masterGain);
                         
-                        MP3FilePlayer.this.player.play(MP3FilePlayer.this.frameCount - MP3FilePlayer.this.currentFrame);
+                        player.play(lastFrame - firstFrame);
                         
                         inputStream.close();
                         
@@ -186,6 +187,12 @@ public class MP3FilePlayer
                             @Override
                             public void run()
                             {
+                                // Fork: someone stopped the track in the meantime, and maybe started it
+                                // again. This notice of the old run used to stop the new one: the deck showed
+                                // PLAY and stood still, and at the end of a side it did not turn.
+                                if (MP3FilePlayer.this.thread != self)
+                                    return;
+
                                 try
                                 {
                                     MP3FilePlayer.this.stop();
@@ -202,6 +209,13 @@ public class MP3FilePlayer
                                 }
                             }
                         });
+                    }
+                    catch (RuntimeException e1)
+                    {
+                        // Stopped in the first moments, while the sound card was being set up: the decoder
+                        // then finds its output gone. Not an error. Anything else is one.
+                        if (MP3FilePlayer.this.thread == self)
+                            throw e1;
                     }
                     catch (JavaLayerException | IOException e1)
                     {
@@ -244,7 +258,15 @@ public class MP3FilePlayer
         }
     }
 
-    void setTotalFrameCount(int frameCount)
+    @Override public File getFile()       { return this.file; }
+    @Override public String getArtist()   { return this.artist; }
+    @Override public String getAlbum()    { return this.album; }
+    @Override public String getTitle()    { return this.title; }
+    @Override public String getYear()     { return this.year; }
+    @Override public String getBitrate()  { return this.bitrate; }
+    @Override public String getChannels() { return this.channels; }
+
+    public void setTotalFrameCount(int frameCount)
     {
         this.frameCount = frameCount;
     }

@@ -1,0 +1,15 @@
+Cassette Retro Player (fork)
+
+This product includes software developed by Ismael Aguilera:
+Cassette Retro Player 0.1.2, https://sourceforge.net/projects/cassette-retro-player/
+published under the Apache License, Version 2.0.
+
+vendor/iamd-ui-orgjson/ contains compiled classes taken unchanged from the published
+CassetteRetroPlayer-0.1.2.jar, because their sources are not part of the published repository:
+  - iamd.ui.* and iamd.rsrc.*  helper library of the original author
+  - org.json.*                 JSON in Java, https://github.com/stleary/JSON-java
+
+libs/ contains the libraries the original ships with: JLayer, MP3SPI, Tritonus share, JOrbis, JOgg,
+VorbisSPI, JSpeex, Jaudiotagger, FileDrop and the Commons Logging API. Each stays under its own licence.
+
+The pictures in docs/ show made-up cassettes and tracks.

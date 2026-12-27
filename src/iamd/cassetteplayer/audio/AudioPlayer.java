@@ -200,6 +200,9 @@ public class AudioPlayer
      * 
      * @return true if there are no more frames to decode, false otherwise.
      */
+    /** Fork: factor for every sample, set before playing. */
+    public volatile float gain = 1f;
+
     protected boolean decodeFrame() throws JavaLayerException
     {       
         try
@@ -226,6 +229,12 @@ public class AudioPlayer
                 out = audio;
                 if (out!=null)
                 {                   
+                    // Fork: the same loudness from track to track
+                    if (this.gain != 1f)
+                        Loudness.apply(output.getBuffer(), output.getBufferLength(), this.gain);
+
+                    // Fork: level for the meters of the deck
+                    LevelMeter.feed(output.getBuffer(), output.getBufferLength(), Math.max(1, output.getChannelCount()));
                     out.write(output.getBuffer(), 0, output.getBufferLength());
                 }               
             }

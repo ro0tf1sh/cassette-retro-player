@@ -1,5 +1,9 @@
 package iamd.cassetteplayer.ui;
 
+import iamd.cassetteplayer.Texts;
+import iamd.cassetteplayer.audio.TapeMachine;
+import iamd.cassetteplayer.audio.MechanicSounds;
+import iamd.cassetteplayer.model.DeckSettings;
 import java.awt.BorderLayout;
 import java.awt.CardLayout;
 import java.awt.Color;
@@ -27,6 +31,16 @@ public class MainWindow extends JPanel
     final public CassetteContentEditorWidget contentEditorWidget;
     final public CassettePlayerButtonWidget playerButtonWidget;
     final public TipJLabel masterVolumeError;
+    // Fork
+    final public DeckSettings deckSettings = new DeckSettings();
+    final public DeckPanel deckPanel;
+    final public MechanicSounds mechanicSounds = new MechanicSounds();
+    final public TapeMachine tapeMachine = TapeMachine.locate();
+    final public iamd.cassetteplayer.audio.Recorder recorder = new iamd.cassetteplayer.audio.Recorder();
+    /** Why the last take was not kept, or null. */
+    public volatile String lastRecordingError = null;
+    /** Fork: the media keys of the desktop, set when the player is wired. */
+    public iamd.cassetteplayer.MediaKeys mediaKeys = null;
 
     public MainWindow(CassetteLibraryDataModel libraryDataModel, CassettePlayerDataModel playerDataModel) throws IOException
     {
@@ -37,24 +51,31 @@ public class MainWindow extends JPanel
         this.designEditorWidget = new CassetteDesignEditorWidget(libraryDataModel);
         this.contentEditorWidget = new CassetteContentEditorWidget(libraryDataModel);
         this.playerButtonWidget = new CassettePlayerButtonWidget(playerDataModel);
+        this.deckPanel = new DeckPanel(libraryDataModel, playerDataModel, this.deckSettings, this.tapeMachine);
+        this.deckPanel.setCaseShown(() -> this.playerWidget.isCaseShown());
+        this.deckPanel.setRecorder(this.recorder);
+        this.playerWidget.setRecording(() -> this.recorder.isRecording());
 
         JPanel libraryPanelContainerGenerator = new JPanel(new BorderLayout());
         libraryPanelContainerGenerator.add(this.libraryWidget);
-        libraryPanelContainerGenerator.add(new TipJLabel("Tip: Left-click on cassette to play it. Right-click for additional options", true), BorderLayout.NORTH);
+        libraryPanelContainerGenerator.add(new TipJLabel(Texts.t("Tip: Left-click on cassette to play it. Right-click for additional options"), true), BorderLayout.NORTH);
         
         BorderListPanelGenerator playerPanelContainerGenerator = new BorderListPanelGenerator(BorderLayout.NORTH);
-        playerPanelContainerGenerator.add(this.masterVolumeError = new TipJLabel("Error: master volume adjustment is not available.", new Color(0xfdc1c5), false));
-        playerPanelContainerGenerator.add(new TipJLabel("Tip: Use mouse wheel to adjust master volume.", true));
+        playerPanelContainerGenerator.add(this.masterVolumeError = new TipJLabel(Texts.t("Error: master volume adjustment is not available."), new Color(0xfdc1c5), false));
+        playerPanelContainerGenerator.add(new TipJLabel(Texts.t("Tip: Use mouse wheel to adjust master volume."), true));
 
         JPanel playerPanel = new JPanel(new BorderLayout());
         playerPanel.add(playerPanelContainerGenerator.extractPanel(this.playerWidget));
-        playerPanel.add(this.playerButtonWidget, BorderLayout.SOUTH);
+        JPanel deck = new JPanel(new BorderLayout());
+        deck.add(this.deckPanel, BorderLayout.NORTH);
+        deck.add(this.playerButtonWidget, BorderLayout.SOUTH);
+        playerPanel.add(deck, BorderLayout.SOUTH);
         
         this.masterVolumeError.setVisible(false);
         
         JPanel contentEditorPanel = new JPanel(new BorderLayout());
         contentEditorPanel.add(this.contentEditorWidget);
-        contentEditorPanel.add(new TipJLabel("Tip: Right-click on tracks to change tracklist. Drag MP3 files into tracklists to add new tracks.", true), BorderLayout.NORTH);
+        contentEditorPanel.add(new TipJLabel(Texts.t("Tip: Right-click on tracks to change tracklist. Drag music files or playlists into tracklists to add new tracks."), true), BorderLayout.NORTH);
 
         this.currentCardPanel = CardPanel.LIBRARY;
         

@@ -1,3 +1,5 @@
-.settings/
-**/bin
-dist/
+/out/
+/test/out/
+/bin/
+/dist/
+/run.local

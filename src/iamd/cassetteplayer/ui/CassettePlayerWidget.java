@@ -45,6 +45,29 @@ public class CassettePlayerWidget extends GraphicsPanel
     }
 
     private int rotation;
+    private java.util.function.BooleanSupplier recording = null;
+
+    /** Fork: tells whether a take is being recorded, the reels turn then. */
+    public void setRecording(java.util.function.BooleanSupplier recording) { this.recording = recording; }
+
+    /** For tests: how far the reels have turned. */
+    public double getRotation() { return this.rotation; }
+
+
+    // Fork: the case with the track list lies on top of the deck
+    private boolean caseShown = false;
+
+    public boolean isCaseShown()
+    {
+        return this.caseShown;
+    }
+
+    public void setCaseShown(boolean caseShown)
+    {
+        this.caseShown = caseShown;
+
+        this.repaint();
+    }
     
     final private CassetteLibraryDataModel libraryDataModel;
     
@@ -99,9 +122,27 @@ public class CassettePlayerWidget extends GraphicsPanel
         
         this.addMouseListener(new MouseAdapter()
         {
+			// Fork: the context menu trigger arrives on press under Linux
+			@Override
+			public void mousePressed(MouseEvent e)
+			{
+				if (e.isPopupTrigger() && !caseShown)
+				{
+					for (Listener listener : CassettePlayerWidget.this.listeners)
+						listener.onCassetteClicked(e);
+				}
+			}
+
 			@Override
 			public void mouseReleased(MouseEvent e) 
 			{
+				// Fork: a click puts the case away
+				if (caseShown && !e.isPopupTrigger())
+				{
+					setCaseShown(false);
+					return;
+				}
+
 				for (Listener listener : CassettePlayerWidget.this.listeners)
 					listener.onCassetteClicked(e);
 			}
@@ -190,6 +231,10 @@ public class CassettePlayerWidget extends GraphicsPanel
                 factor = 0;
             }
             
+            // Fork: the tape runs while a take is recorded
+            if (factor == 0 && status == Status.STOP && this.recording != null && this.recording.getAsBoolean())
+                factor = 1;
+
             this.rotation += factor;
             
             repaint();
@@ -203,7 +248,14 @@ public class CassettePlayerWidget extends GraphicsPanel
         
         Cassette currentCassette = this.libraryDataModel.getCurrentCassette();
 
+        // Fork: no cassette in the deck (between eject and the shelf)
+        if (currentCassette == null)
+            return;
+
         currentCassette.paint(g2, getSize(), tx2, currentCassette.getCurrentSide(), this.rotation);
+
+        if (this.caseShown)
+            CassetteCasePainter.paint(g2, size, currentCassette);
         
         if (this.masterGainWidget.isVisible())
             this.masterGainWidget.paint(g2);

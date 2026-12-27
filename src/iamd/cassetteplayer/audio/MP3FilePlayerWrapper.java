@@ -27,10 +27,13 @@ public class MP3FilePlayerWrapper
 
     public void addListener(Listener listener)
     {
-        this.listeners.add(listener);
+        // Fork: a side is initialized again after every change of its tracks, the same listener twice
+        // made the deck skip a track at every end of a track
+        if (!this.listeners.contains(listener))
+            this.listeners.add(listener);
     }
     
-	final private MP3FilePlayer.Listener defaultListener = new MP3FilePlayer.Listener()
+	final private TrackPlayer.Listener defaultListener = new TrackPlayer.Listener()
 	{
 		@Override
 		public void onStop()
@@ -57,15 +60,15 @@ public class MP3FilePlayerWrapper
 		private boolean isCurrentFrameSet = false;
 		private int currentFrame;
 		
-		public MP3CachedData(MP3FilePlayer mp3FilePlayer)
+		public MP3CachedData(TrackPlayer mp3FilePlayer)
 		{
-			this.file = mp3FilePlayer.file;
-			this.artist = mp3FilePlayer.artist;
-			this.album = mp3FilePlayer.album;
-			this.year = mp3FilePlayer.year;
-			this.title = mp3FilePlayer.title;
-			this.bitrate = mp3FilePlayer.bitrate;
-			this.channels = mp3FilePlayer.channels;
+			this.file = mp3FilePlayer.getFile();
+			this.artist = mp3FilePlayer.getArtist();
+			this.album = mp3FilePlayer.getAlbum();
+			this.year = mp3FilePlayer.getYear();
+			this.title = mp3FilePlayer.getTitle();
+			this.bitrate = mp3FilePlayer.getBitrate();
+			this.channels = mp3FilePlayer.getChannels();
 			this.trackLength = mp3FilePlayer.getTrackLength();
 			this.totalFrameCount = mp3FilePlayer.getTotalFrameCount();
 		}
@@ -140,7 +143,7 @@ public class MP3FilePlayerWrapper
 	final public File file;
 	final private double frameTime;
 	
-	private MP3FilePlayer actualMp3FilePlayer;
+	private TrackPlayer actualMp3FilePlayer;
 	private MP3CachedData cachedData;
 
     public MP3FilePlayerWrapper(CassettePlayerDataModel playerDataModel, File file, InputStream is, double frameTime) throws IOException, JavaLayerException, CannotReadException, TagException, ReadOnlyFileException, InvalidAudioFrameException
@@ -170,27 +173,57 @@ public class MP3FilePlayerWrapper
 		this.cachedData = cachedData;
 	}
 
-	private MP3FilePlayer getActualMP3FilePlayer()
+	private TrackPlayer getActualMP3FilePlayer()
 	{
-		if (this.actualMp3FilePlayer == null)
+		if (this.actualMp3FilePlayer != null)
+			return this.actualMp3FilePlayer;
+
+		try
 		{
-	        try (FileInputStream fis = new FileInputStream(this.file))
-	        {
-	        	this.buildActualMp3FilePlayer(fis);
-	        }
-	        catch (IOException | JavaLayerException | CannotReadException | TagException | ReadOnlyFileException | InvalidAudioFrameException | InterruptedException e)
-	        {
-				e.printStackTrace();
+			// Fork: everything but MP3 is decoded by ffmpeg
+			if (!AudioFormats.isBuiltIn(this.file))
+			{
+				this.adopt(new FfmpegFilePlayer(this.playerDataModel, this.file));
+			}
+			else
+			{
+				try (FileInputStream fis = new FileInputStream(this.file))
+				{
+					this.buildActualMp3FilePlayer(fis);
+				}
 			}
 		}
-		
+		catch (IOException | JavaLayerException | CannotReadException | TagException | ReadOnlyFileException | InvalidAudioFrameException | InterruptedException | RuntimeException e)
+		{
+			// Fork: a file that is gone or broken keeps its place on the tape and is skipped
+			System.err.println("Cannot open " + this.file + ": " + e);
+
+			MP3CachedData known = this.cachedData;
+
+			MissingTrackPlayer missing = new MissingTrackPlayer(this.file, known);
+
+			// The tape stays where it stood inside this track (was: jumped to its start)
+			if (known != null && known.isCurrentFrameSet())
+				missing.setCurrentFrame(known.getCurrentFrame());
+
+			this.actualMp3FilePlayer = missing;
+
+			if (known == null)
+				this.cachedData = new MP3CachedData(this.actualMp3FilePlayer);
+		}
+
 		return this.actualMp3FilePlayer;
 	}
 
 	private void buildActualMp3FilePlayer(InputStream fis) throws IOException, JavaLayerException,
 			CannotReadException, TagException, ReadOnlyFileException, InvalidAudioFrameException, InterruptedException
 	{
-		this.actualMp3FilePlayer = new MP3FilePlayer(this.playerDataModel, this.file, fis, this.frameTime);
+		this.adopt(new MP3FilePlayer(this.playerDataModel, this.file, fis, this.frameTime));
+	}
+
+	private void adopt(TrackPlayer player) throws IOException, InterruptedException
+	{
+		this.actualMp3FilePlayer = player;
 
 		if (this.cachedData != null)
 		{
@@ -222,6 +255,18 @@ public class MP3FilePlayerWrapper
     {
 		return new MP3FilePlayerWrapper(playerDataModel, file);
     }
+
+	/** Fork: tags and length of a file, read once. Fails if the file cannot be read. */
+	public static MP3CachedData readFile(CassettePlayerDataModel playerDataModel, File file) throws FileNotFoundException, IOException, JavaLayerException, CannotReadException, TagException, ReadOnlyFileException, InvalidAudioFrameException
+	{
+		MP3FilePlayerWrapper wrapper = createFromFile(playerDataModel, file);
+		MP3CachedData cachedData = wrapper.getKnownFile();
+
+		if (cachedData == null || wrapper.isMissing())
+			throw new IOException("Cannot read " + file);
+
+		return cachedData;
+	}
 
     public static MP3FilePlayerWrapper createNoise(CassettePlayerDataModel playerDataModel, int maxTotalFrame) throws IOException, JavaLayerException, CannotReadException, TagException, ReadOnlyFileException, InvalidAudioFrameException
     {
@@ -290,6 +335,10 @@ public class MP3FilePlayerWrapper
 
 	public int getCurrentFrame() 
 	{
+		// Fork: a track that was never played is not opened just to ask where it stands
+		if (this.actualMp3FilePlayer == null && this.cachedData != null)
+			return this.cachedData.isCurrentFrameSet() ? this.cachedData.getCurrentFrame() : 0;
+
 		return this.getActualMP3FilePlayer().getCurrentFrame();
 	}
 
@@ -319,6 +368,18 @@ public class MP3FilePlayerWrapper
 		return this.getCachedData().trackLength;
 	}
 
+	/** Fork: seconds per frame of this track. The filler noise has no stored length, it is MP3 at 44.1 kHz. */
+	public double getFrameSeconds()
+	{
+		if (this.file == null)
+			return 1152. / 44100;
+
+		MP3CachedData data = this.getCachedData();
+		int frames = data.getTotalFrameCount();
+
+		return frames > 0 && data.trackLength > 0 ? data.trackLength / frames : 1152. / 44100;
+	}
+
 	public String getTrackLengthAsString()
 	{
 		return MP3FilePlayer.getTrackLengthAsString(this.getTrackLength());
@@ -329,8 +390,15 @@ public class MP3FilePlayerWrapper
 		this.getActualMP3FilePlayer().debug();
 	}
 
+	/** Fork: the file is gone or cannot be read. */
+	public boolean isMissing()
+	{
+		return this.file != null && this.getActualMP3FilePlayer() instanceof MissingTrackPlayer;
+	}
+
 	public MP3CachedData getKnownFile()
 	{
-		return this.cachedData;
+		// Fork: read the file if nothing is cached yet (was: null for tracks created from a file)
+		return this.file != null ? this.getCachedData() : this.cachedData;
 	}
 }

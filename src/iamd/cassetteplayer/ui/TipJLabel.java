@@ -1,5 +1,6 @@
 package iamd.cassetteplayer.ui;
 
+import iamd.cassetteplayer.Texts;
 import java.awt.BorderLayout;
 import java.awt.Color;
 import java.awt.Cursor;
@@ -12,6 +13,7 @@ import javax.swing.JPanel;
 import javax.swing.border.EmptyBorder;
 
 @SuppressWarnings("serial")
+// Fork: this file was changed (texts go through Texts for the German translation).
 public class TipJLabel extends JPanel
 {
     static ArrayList<TipJLabel> all = new ArrayList<>();
@@ -23,7 +25,7 @@ public class TipJLabel extends JPanel
 
     public TipJLabel(String message, Color background, boolean addToRing)
     {
-        JLabel dismissLabel = new JLabel("<HTML><U>Dismiss</U></HTML>");
+        JLabel dismissLabel = new JLabel(Texts.t("<HTML><U>Dismiss</U></HTML>"));
         dismissLabel.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
         dismissLabel.setForeground(Color.blue);
         dismissLabel.setBackground(background);
@@ -48,7 +50,7 @@ public class TipJLabel extends JPanel
 
         if (addToRing)
         {
-            JLabel dismissAllLabel = new JLabel("<HTML><U>Dismiss all</U></HTML>");
+            JLabel dismissAllLabel = new JLabel(Texts.t("<HTML><U>Dismiss all</U></HTML>"));
             dismissAllLabel.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
             dismissAllLabel.setForeground(Color.blue);
             dismissAllLabel.setBackground(background);

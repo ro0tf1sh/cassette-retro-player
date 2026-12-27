@@ -57,16 +57,13 @@ public class Cassette
         CassetteSide sideA = this.sides[Side.A.ordinal()] = new CassetteSide(Side.A);
         CassetteSide sideB = this.sides[Side.B.ordinal()] = new CassetteSide(Side.B);
 
-        int sideASideBFrameDiff = sideA.getTotalFrameCount() - sideB.getTotalFrameCount();
-        
+        // Fork: the sides are balanced by playing time, not by the number of frames (see initialize)
         while (!audioFilesList.isEmpty())
         {
-            if (sideASideBFrameDiff <= 0)
+            if (sideA.getDurationSeconds() <= sideB.getDurationSeconds())
                 sideA.getAudioPlayers().add(MP3FilePlayerWrapper.createFromFile(playerDataModel, audioFilesList.removeFirst()));
             else
                 sideB.getAudioPlayers().add(0, MP3FilePlayerWrapper.createFromFile(playerDataModel, audioFilesList.removeLast()));
-            
-            sideASideBFrameDiff = sideA.getTotalFrameCount() - sideB.getTotalFrameCount();
         }
         
         this.initialize();
@@ -88,6 +85,26 @@ public class Cassette
         this.initialize();
     }
 
+    /** Fork: a cassette whose two sides are given, as from two playlists. */
+    static public Cassette createFromSides(CassettePlayerDataModel playerDataModel, String name, java.util.List<File> sideA, java.util.List<File> sideB)
+            throws FileNotFoundException, IOException, JavaLayerException, CannotReadException, TagException, ReadOnlyFileException, InvalidAudioFrameException
+    {
+        ArrayList<MP3CachedData> tracksA = new ArrayList<>(), tracksB = new ArrayList<>();
+
+        for (File file : sideA)
+            tracksA.add(MP3FilePlayerWrapper.readFile(playerDataModel, file));
+
+        for (File file : sideB)
+            tracksB.add(MP3FilePlayerWrapper.readFile(playerDataModel, file));
+
+        Cassette cassette = new Cassette(playerDataModel, tracksA, tracksB);
+
+        cassette.getCassetteSide(Side.A).setHeaderLine(name);
+        cassette.getCassetteSide(Side.B).setHeaderLine(name);
+
+        return cassette;
+    }
+
     void initialize() throws IOException, JavaLayerException, CannotReadException, TagException, ReadOnlyFileException, InvalidAudioFrameException
     {
         CassetteSide sideA = this.getCassetteSide(Side.A);
@@ -105,25 +122,31 @@ public class Cassette
         sideA.getAudioPlayers().removeIf(noiseSelector);
         sideB.getAudioPlayers().removeIf(noiseSelector);
         
-        int sideASideBFrameDiff = sideA.getTotalFrameCount() - sideB.getTotalFrameCount();
-        
-        while (sideASideBFrameDiff < 0)
+        // Fork: a tape is as long on one side as on the other, in time. The original made both sides
+        // the same number of frames, which is the same time only while every track has frames of the same
+        // length. With Opus (24 ms a frame) next to MP3 (26 ms) the sides differed by up to minutes.
+        // The shorter side is filled with blank tape up to the length of the longer one, to the frame.
+        CassetteSide shorter = sideA.getDurationSeconds() <= sideB.getDurationSeconds() ? sideA : sideB;
+        CassetteSide longer = shorter == sideA ? sideB : sideA;
+        int blankFrames = (int) Math.round((longer.getDurationSeconds() - shorter.getDurationSeconds()) / BLANK_FRAME_SECONDS);
+
+        while (blankFrames > 0)
         {
-            sideA.getAudioPlayers().add(MP3FilePlayerWrapper.createNoise(this.playerDataModel, -sideASideBFrameDiff));
-            
-            sideASideBFrameDiff = sideA.getTotalFrameCount() - sideB.getTotalFrameCount();
-        }
-        
-        while (sideASideBFrameDiff > 0)
-        {
-            sideB.getAudioPlayers().add(MP3FilePlayerWrapper.createNoise(this.playerDataModel, sideASideBFrameDiff));
-            
-            sideASideBFrameDiff = sideA.getTotalFrameCount() - sideB.getTotalFrameCount();
+            MP3FilePlayerWrapper blank = MP3FilePlayerWrapper.createNoise(this.playerDataModel, blankFrames);
+
+            if (blank.getTotalFrameCount() <= 0)
+                break;
+
+            shorter.getAudioPlayers().add(blank);
+            blankFrames -= blank.getTotalFrameCount();
         }
         
         sideA.initialize();
         sideB.initialize();
     }
+
+    /** Fork: length of a frame of the blank tape (MP3 at 44.1 kHz). */
+    static final private double BLANK_FRAME_SECONDS = 1152. / 44100;
 
     public CassetteSide getCassetteSide(Side side)
     {
@@ -206,11 +229,14 @@ public class Cassette
 
     public void reverse() throws IOException, InterruptedException
     {
-        int currentFrame = this.getCurrentFrame();
-        
+        // Fork: turning the cassette keeps the place on the tape, in time (see initialize)
+        double played = this.getCurrentCassetteSide().getPositionSeconds();
+
         this.currentSide = this.currentSide.reverse();
 
-        this.setCurrentFrame(this.getTotalFrameCount() - currentFrame);
+        CassetteSide side = this.getCurrentCassetteSide();
+
+        this.setCurrentFrame(side.getFrameAtSeconds(side.getDurationSeconds() - played));
     }
 
     public CassetteDesignDataModel getDesignDataModel()
@@ -221,7 +247,8 @@ public class Cassette
     public Shape paint(Graphics2D g2, Dimension size, AffineTransform tx2, Side side, int rotation)
     {
         return this.cassettePainter.paintCassette(g2, size, tx2, this.designDataModel, 
-                this.getCassetteSide(side), this.getCurrentFrame(), this.getTotalFrameCount(), rotation);
+                this.getCassetteSide(side), (int) Math.round(this.getCurrentCassetteSide().getPositionSeconds() * 100),
+                Math.max(1, (int) Math.round(this.getCurrentCassetteSide().getDurationSeconds() * 100)), rotation);
     }
 
     public void invalidateCache()
@@ -272,6 +299,58 @@ public class Cassette
         {
             moveTrackUp(side, index + 1);
         } 
+    }
+
+    /**
+     * Fork: puts other files in the place of tracks (old file to new file), for music that was moved or
+     * converted. What is written on the cassette and where the tape stands (in time) stay. Returns how many
+     * tracks changed.
+     */
+    public int relocate(java.util.Map<File, File> moved) throws IOException, JavaLayerException, CannotReadException, TagException, ReadOnlyFileException, InvalidAudioFrameException, InterruptedException
+    {
+        int changed = 0;
+
+        for (Side side : Side.values())
+        {
+            for (MP3FilePlayerWrapper track : this.getCassetteSide(side).getAudioPlayers())
+            {
+                if (track.file != null && moved.get(track.file) != null)
+                    changed ++;
+            }
+        }
+
+        if (changed == 0)
+            return 0;
+
+        this.stop();
+
+        CassetteSide[] sides = { this.getCassetteSide(Side.A), this.getCassetteSide(Side.B) };
+        String[] headers = { sides[0].getHeaderLine(), sides[1].getHeaderLine() };
+        String[] bodies = { sides[0].getBodyText(), sides[1].getBodyText() };
+        double position = this.getCurrentCassetteSide().getPositionSeconds();
+
+        for (CassetteSide side : sides)
+        {
+            ArrayList<MP3FilePlayerWrapper> tracks = side.getAudioPlayers();
+
+            for (int i = 0; i < tracks.size(); i ++)
+            {
+                File now = tracks.get(i).file != null ? moved.get(tracks.get(i).file) : null;
+
+                if (now != null)
+                    tracks.set(i, MP3FilePlayerWrapper.createFromFile(this.playerDataModel, now));
+            }
+        }
+
+        this.initialize();
+
+        for (int i = 0; i < 2; i ++)
+            sides[i].setPrintedText(headers[i], bodies[i]);
+
+        this.setCurrentFrame(this.getCurrentCassetteSide().getFrameAtSeconds(Math.min(position, this.getCurrentCassetteSide().getDurationSeconds())));
+        this.invalidateCache();
+
+        return changed;
     }
 
     public void addTracks(Side side, File[] files) throws FileNotFoundException, IOException, JavaLayerException, CannotReadException, TagException, ReadOnlyFileException, InvalidAudioFrameException

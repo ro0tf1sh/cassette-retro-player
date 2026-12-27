@@ -1,0 +1,46 @@
+# Changes to Cassette Retro Player 0.1.2
+
+This fork starts from the last published source of the original
+(SourceForge, commit 1406bde of 2021-02-02) and changes the following.
+
+## Added
+
+- Playback of Opus, FLAC, M4A/AAC, Ogg Vorbis and WAV through ffmpeg, next to the built-in MP3 player.
+- `.m3u` / `.m3u8` playlists can be dropped; "Side A" / "Side B" pairs become one cassette.
+- Deck panel: tape counter with reset and memory stop, time played and remaining, VU meters, auto reverse
+  (off, once, loop), track search, mechanism noises, track display.
+- The case of the cassette with the track list of both sides.
+- Recording of the computer's output or the microphone as a new track (FLAC).
+- The same loudness from track to track (EBU R 128, measured once per file in the background).
+- Search across all cassettes.
+- Media keys and desktop media applet through MPRIS.
+- "Find missing files" for music that was moved or converted.
+- Optional remote control for an external tape simulation.
+- German translation of menus, tips and dialogs.
+- A scrolling shelf with cassettes of a fixed, readable size.
+- Test benches (`test/`), build and start scripts.
+
+## Changed
+
+- The library stores the full data of every track, so it opens in about a second instead of reading every
+  music file. The original cannot read this format.
+- Both sides of a cassette are equally long in time (the original made them equal in frames, which is the
+  same only for MP3 at one sample rate).
+- The background is anthracite instead of turquoise; the tape and the window of the cassette were redrawn
+  so the amount of tape is visible on it.
+- The Windows look and feel is only asked for on Windows.
+- "Open file location" opens the file manager of the system.
+- No debug output on the terminal.
+
+## Fixed
+
+- MP3 playback could stand still while the deck showed PLAY, after a track was stopped and started again in
+  the same moment (a late end-of-track notice stopped the new run).
+- The design editor crashed on a cassette with a single label colour.
+- Tracks could be skipped after a cassette was rebuilt (duplicate end-of-track listeners).
+- The context menu of a cassette did not open on Linux.
+- A track whose file is missing keeps its place on the tape and is skipped, instead of an error.
+
+## Removed
+
+- The unfinished 3D export of the original, which did not compile without files that were never published.

@@ -273,7 +273,7 @@ public class CassetteContentEditorWidget extends JPanel
         tableB.addMouseListener(tableMouseListener);
         
         // Fork: drag and drop needs a screen, a test bench has none
-        if (!java.awt.GraphicsEnvironment.isHeadless()) new FileDrop(tableA, new FileDrop.Listener()
+        if (!java.awt.GraphicsEnvironment.isHeadless()) FileDropZone.install(tableA, new FileDrop.Listener()
         {
             @Override
             public void filesDropped(File[] files)
@@ -294,7 +294,7 @@ public class CassetteContentEditorWidget extends JPanel
         });
         
         // Fork: drag and drop needs a screen, a test bench has none
-        if (!java.awt.GraphicsEnvironment.isHeadless()) new FileDrop(tableB, new FileDrop.Listener()
+        if (!java.awt.GraphicsEnvironment.isHeadless()) FileDropZone.install(tableB, new FileDrop.Listener()
         {
             @Override
             public void filesDropped(File[] files)

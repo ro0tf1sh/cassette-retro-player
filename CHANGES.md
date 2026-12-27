@@ -40,6 +40,8 @@ This fork starts from the last published source of the original
 
 ## Fixed
 
+- Files dragged in from a file manager were refused, all of them, when the name of one held square brackets
+  (0.66.1). The player now reads the list of dragged files itself (`FileDropZone`).
 - MP3 playback could stand still while the deck showed PLAY, after a track was stopped and started again in
   the same moment (a late end-of-track notice stopped the new run).
 - The design editor crashed on a cassette with a single label colour.

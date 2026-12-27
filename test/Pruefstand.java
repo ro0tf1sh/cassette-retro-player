@@ -100,6 +100,15 @@ public class Pruefstand
         pruefe("geaendert: gespeichert und wieder lesbar, Kassetten: " + lib3.getCassettes().length, lib3.getCassettes().length == n - 1);
         long reste; try (var s = Files.list(datei.getParent())) { reste = s.filter(p -> p.getFileName().toString().endsWith(".tmp")).count(); }
         pruefe("keine Zwischendatei uebrig", reste == 0);
+        // Gezogene Dateien: Adressen, wie Dateimanager sie schicken, auch mit nicht maskierten eckigen Klammern
+        var gezogen = iamd.cassetteplayer.ui.FileDropZone.parseUriList(
+                "file:///home/x/Musik/Aitch,%20AJ%20-%20TEST%20(feat.%20AJ)%20[eoB_zDaBR88].opus\r\n"
+                + "# Kommentar\r\nfile:///tmp/B%C3%A4r%20%E2%9A%A1%20100%25.mp3\r\nfile://localhost/tmp/a+b.flac\r\n"
+                + "file://anderer-rechner/tmp/c.mp3\r\nhttps://example.org/d.mp3\r\n/tmp/e f.ogg\r\nfile:/tmp/50%.wav\r\n");
+        String[] erwartet = { "/home/x/Musik/Aitch, AJ - TEST (feat. AJ) [eoB_zDaBR88].opus", "/tmp/B\u00e4r \u26a1 100%.mp3", "/tmp/a+b.flac", "/tmp/e f.ogg", "/tmp/50%.wav" };
+        boolean gleich = gezogen.size() == erwartet.length;
+        for (int i = 0; gleich && i < erwartet.length; i ++) gleich = gezogen.get(i).getPath().equals(erwartet[i]);
+        pruefe("gezogene Dateien: eckige Klammern, Umlaute, fremde Rechner und Webadressen richtig gelesen, Dateien: " + gezogen.size(), gleich);
         System.out.println("Ergebnis: " + ok + " ok, " + fehler + " Fehler");
         System.exit(fehler == 0 ? 0 : 1);
     }

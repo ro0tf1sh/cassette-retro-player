@@ -108,20 +108,20 @@ Whatever is missing switches its own feature off; the player still starts.
 
 ## Install
 
-Version 0.66 comes as a package for Debian 13 (trixie) and for Fedora 45, on the
+Version 0.66.1 comes as a package for Debian 13 (trixie) and for Fedora 45, on the
 [releases page](https://github.com/ro0tf1sh/cassette-retro-player/releases). Both bring the Java runtime
 and ffmpeg with them as dependencies and put "Cassette Retro Player" into the menu of the desktop.
 
 Debian and what is built on it:
 
 ```bash
-sudo apt install ./cassette-retro-player_0.66-1_all.deb
+sudo apt install ./cassette-retro-player_0.66.1-1_all.deb
 ```
 
 Fedora:
 
 ```bash
-sudo dnf install ./cassette-retro-player-0.66-1.fc45.noarch.rpm
+sudo dnf install ./cassette-retro-player-0.66.1-1.fc45.noarch.rpm
 ```
 
 The packages are built with `packaging/build-deb.sh` and `packaging/build-rpm.sh`.

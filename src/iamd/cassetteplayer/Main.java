@@ -57,7 +57,7 @@ import net.iharder.dnd.FileDrop;
 public class Main
 {
 	// Fork: the fork counts its own versions. The original it started from is 0.1.2.
-	private static final String VERSION = "0.66";
+	private static final String VERSION = "0.66.1";
 
 
     /** Fork: a take has ended. Puts the file on the cassette as the last track of the side it was recorded on. */
@@ -256,7 +256,7 @@ public class Main
         
         // Drag and drop needs a screen, a test bench has none
         if (!java.awt.GraphicsEnvironment.isHeadless())
-            new FileDrop(main.libraryWidget, fileDropListener);
+            iamd.cassetteplayer.ui.FileDropZone.install(main.libraryWidget, fileDropListener);
 
         libraryDataModel.addListener(new CassetteLibraryDataModel.Listener()
         {

@@ -1,0 +1,13 @@
+#!/bin/sh
+# Starts Cassette Retro Player as a package installs it.
+#
+# Options of your own (see README, "Settings") go, one per line, into
+#   ~/.config/cassette-retro-player/options
+# for example  -Dcassette.language=en
+home=/usr/share/cassette-retro-player
+export PIPEWIRE_PROPS='{ application.name = "Cassette Retro Player" application.id = "cassette-retro-player" }'
+options=""
+file="${XDG_CONFIG_HOME:-$HOME/.config}/cassette-retro-player/options"
+[ -f "$file" ] && options="$(grep -v '^[[:space:]]*#' "$file" | tr '\n' ' ')"
+# shellcheck disable=SC2086
+exec java -Dawt.useSystemAAFontSettings=on $options -cp "$home/cassette-retro-player.jar:$home/lib/*" iamd.cassetteplayer.Main "$@"

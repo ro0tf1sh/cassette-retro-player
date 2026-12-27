@@ -1,0 +1,13 @@
+[Desktop Entry]
+Type=Application
+Name=Cassette Retro Player
+GenericName=Tape Deck
+GenericName[de]=Kassettendeck
+Comment=Your music as mixtapes, on a deck that behaves like one
+Comment[de]=Die eigene Musik als Kassetten, auf einem Deck, das sich wie eines verhält
+Exec=cassette-retro-player
+Icon=cassette-retro-player
+Terminal=false
+Categories=AudioVideo;Audio;Player;
+Keywords=cassette;tape;music;mixtape;player;
+StartupWMClass=iamd-cassetteplayer-Main

@@ -1,0 +1,52 @@
+.TH CASSETTE-RETRO-PLAYER 1 "" "Cassette Retro Player" "User Commands"
+.SH NAME
+cassette-retro-player \- your music as mixtapes, on a tape deck that behaves like one
+.SH SYNOPSIS
+.B cassette-retro-player
+.RI [ java-option ...]
+.SH DESCRIPTION
+Drag a handful of songs into the window and you get a cassette with two sides, a label you can design
+and a tape that remembers where you stopped. The deck has a tape counter, VU meters, auto reverse,
+track search and recording. It plays MP3 by itself and Opus, FLAC, M4A, Ogg Vorbis and WAV through
+.BR ffmpeg (1).
+.SH OPTIONS
+Options are properties of the Java runtime. They go on the command line or, one per line, into the
+options file.
+.TP
+.BI \-Dcassette.language= en|de
+Language of menus and tips. The default is that of the system.
+.TP
+.BI \-Dcassette.record.folder= folder
+Where recordings are stored. The default is "Cassette recordings" in the home folder.
+.TP
+.BI \-Dcassette.record.source= name
+A PulseAudio or PipeWire source to record from.
+.TP
+.BI \-Dcassette.record.maxminutes= n
+A recording ends by itself after this time. The default is 60.
+.TP
+.BI \-Dcassette.mechanic.volume= 0..100
+How loud the noises of the mechanism are. The default is 22.
+.TP
+.B \-Dcassette.mediakeys=off
+Do not show the player to the desktop (media keys, media applet).
+.TP
+.BI \-Dcassette.ffmpeg= path ", \-Dcassette.ffprobe=" path
+Other ffmpeg binaries than those on the path.
+.TP
+.BI \-Dcassette.tapemachine= folder
+The folder of an external tape simulation, see the README.
+.SH FILES
+.TP
+.I ~/.cassettelibrary.json
+The library of cassettes. The original Cassette Retro Player 0.1.2 uses the same file but cannot read
+what this version writes.
+.TP
+.I ~/.config/cassette-retro-player/options
+Options of your own, one per line. Lines that start with # are ignored.
+.TP
+.I /usr/share/doc/cassette-retro-player/
+The README, the list of changes and the notice about the parts of others.
+.SH AUTHORS
+The original program, the cassette designs and the artwork are by Ismael Aguilera. This is a fork of
+his version 0.1.2 that adds the tape deck around the cassettes.

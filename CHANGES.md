@@ -10,7 +10,10 @@ This fork starts from the last published source of the original
 - Deck panel: tape counter with reset and memory stop, time played and remaining, VU meters, auto reverse
   (off, once, loop), track search, mechanism noises, track display.
 - The case of the cassette with the track list of both sides.
-- Recording of the computer's output or the microphone as a new track (FLAC).
+- Recording of the computer's output, the microphone, or both mixed, as a new track (FLAC). The key next to
+  REC chooses: PC, MIC, P+M (0.67).
+- Blank cassettes: a right click on the shelf puts an empty C46, C60, C90 or C120 there, to record on
+  without having a music file first (0.67).
 - The same loudness from track to track (EBU R 128, measured once per file in the background).
 - Search across all cassettes.
 - Media keys and desktop media applet through MPRIS.

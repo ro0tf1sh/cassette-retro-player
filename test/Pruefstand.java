@@ -100,6 +100,28 @@ public class Pruefstand
         pruefe("geaendert: gespeichert und wieder lesbar, Kassetten: " + lib3.getCassettes().length, lib3.getCassettes().length == n - 1);
         long reste; try (var s = Files.list(datei.getParent())) { reste = s.filter(p -> p.getFileName().toString().endsWith(".tmp")).count(); }
         pruefe("keine Zwischendatei uebrig", reste == 0);
+        // Leerkassette: ein Band ohne Musikdatei, in der Laenge, die draufsteht
+        pruefe("ohne Leerkassette steht keine Bandlaenge in der Datei", !new String(Files.readAllBytes(datei), "UTF-8").contains("tapeMinutes"));
+        long t0 = System.nanoTime();
+        iamd.cassetteplayer.Cassette leer = iamd.cassetteplayer.Main.addBlankCassette(lib3, new CassettePlayerDataModel(), 60);
+        long ms = (System.nanoTime() - t0) / 1000000;
+        iamd.cassetteplayer.CassetteSide la = leer.getCassetteSide(iamd.cassetteplayer.Cassette.Side.A), lb = leer.getCassetteSide(iamd.cassetteplayer.Cassette.Side.B);
+        pruefe(String.format("Leerkassette C60 im Regal: Seiten %.2f s und %.2f s Leerband, kein Titel, Name %s, angelegt in %d ms", la.getDurationSeconds(), lb.getDurationSeconds(), la.getHeaderLine(), ms),
+                Math.abs(la.getDurationSeconds() - 1800) < 0.05 && Math.abs(lb.getDurationSeconds() - 1800) < 0.05 && la.getAudioPlayersWithNoNoise().isEmpty() && lb.getAudioPlayersWithNoNoise().isEmpty()
+                && "C60".equals(la.getHeaderLine()) && "C60".equals(lb.getHeaderLine()) && leer.getTapeMinutes() == 60 && lib3.getCassettes().length == n && lib3.getCassettes()[n - 1] == leer && ms < 5000);
+        leer.setProgress(0.25);
+        CassetteLibrarySerialization.save(lib3);
+        CassetteLibraryDataModel lib4 = new CassetteLibraryDataModel();
+        CassetteLibrarySerialization.open(new CassettePlayerDataModel(), lib4);
+        iamd.cassetteplayer.Cassette wieder = lib4.getCassettes().length == n ? lib4.getCassettes()[n - 1] : null;
+        pruefe("Leerkassette gespeichert und wieder gelesen: Laenge, Name und Bandstelle bleiben", wieder != null && wieder.getTapeMinutes() == 60
+                && Math.abs(wieder.getCassetteSide(iamd.cassetteplayer.Cassette.Side.A).getDurationSeconds() - 1800) < 0.05 && Math.abs(wieder.getCassetteSide(iamd.cassetteplayer.Cassette.Side.B).getDurationSeconds() - 1800) < 0.05
+                && "C60".equals(wieder.getCassetteSide(iamd.cassetteplayer.Cassette.Side.A).getHeaderLine()) && wieder.getCassetteSide(iamd.cassetteplayer.Cassette.Side.A).getAudioPlayersWithNoNoise().isEmpty()
+                && Math.abs(wieder.getProgress() - 0.25) < 0.001);
+        pruefe("die uebrigen Kassetten sind unveraendert wieder da", lib4.getCassettes().length == n && lib4.getCassettes()[0].getTapeMinutes() == 0
+                && Math.abs(lib4.getCassettes()[0].getCassetteSide(iamd.cassetteplayer.Cassette.Side.A).getDurationSeconds() - lib3.getCassettes()[0].getCassetteSide(iamd.cassetteplayer.Cassette.Side.A).getDurationSeconds()) < 0.001);
+        boolean falsch = false; try { iamd.cassetteplayer.Cassette.createBlank(new CassettePlayerDataModel(), 0); } catch (IllegalArgumentException e) { falsch = true; }
+        pruefe("eine Leerkassette ohne Laenge wird abgelehnt", falsch);
         // Gezogene Dateien: Adressen, wie Dateimanager sie schicken, auch mit nicht maskierten eckigen Klammern
         var gezogen = iamd.cassetteplayer.ui.FileDropZone.parseUriList(
                 "file:///home/x/Musik/Aitch,%20AJ%20-%20TEST%20(feat.%20AJ)%20[eoB_zDaBR88].opus\r\n"

@@ -17,6 +17,9 @@ final class TextsGerman
         m.put("EJECT - Go to library", "EJECT - zurück ins Regal");
         m.put("Drag music files", "Musikdateien hierher ziehen,");
         m.put("to create a new cassette.", "um eine neue Kassette anzulegen.");
+        m.put("Right-click for a blank cassette.", "Rechtsklick für eine Leerkassette.");
+        m.put("New blank cassette", "Neue Leerkassette");
+        m.put("An empty tape of this length, to record on", "Ein leeres Band dieser Länge, zum Aufnehmen");
         m.put("Design:", "Bauart:");
         m.put("Case color:", "Gehäusefarbe:");
         m.put("Label color:", "Etikettfarbe:");
@@ -65,6 +68,8 @@ final class TextsGerman
         m.put("Record what the computer is playing onto this side of the cassette, as a new track at its end", "Nimmt auf, was der Rechner gerade spielt, auf diese Seite der Kassette, als neuen Titel an ihrem Ende");
         m.put("Source of a take: the microphone (the default input of the computer)", "Quelle der Aufnahme: das Mikrofon (der Standard-Eingang des Rechners)");
         m.put("Source of a take: what the computer is playing", "Quelle der Aufnahme: was der Rechner gerade spielt");
+        m.put("Source of a take: what the computer is playing and the microphone, mixed (in a call that is the others and you)", "Quelle der Aufnahme: was der Rechner gerade spielt und das Mikrofon, gemischt (in einem Gespräch sind das die anderen und du)");
+        m.put("Record what the computer is playing and the microphone together onto this side of the cassette, as a new track at its end", "Nimmt auf, was der Rechner gerade spielt, zusammen mit dem Mikrofon, auf diese Seite der Kassette, als neuen Titel an ihrem Ende");
         m.put("Press to change", "Drücken wechselt");
         m.put("Tape machine not found (band-an and band-aus)", "Bandmaschine nicht gefunden (band-an und band-aus)");
         m.put("The player works without it", "Der Player läuft auch ohne sie");

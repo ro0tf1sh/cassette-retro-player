@@ -17,7 +17,8 @@ import javax.swing.SwingUtilities;
 
 /**
  * Fork: the record key of the deck. Records what the computer is playing (the monitor of the default
- * output of PulseAudio or PipeWire) into a FLAC file, with ffmpeg doing the work. One take is one file.
+ * output of PulseAudio or PipeWire), the microphone (the default input), or both mixed, into a FLAC file,
+ * with ffmpeg doing the work. One take is one file.
  *
  * Nothing of the audio set-up is changed: the recorder only opens a recording stream, as any recording
  * program does.
@@ -25,6 +26,7 @@ import javax.swing.SwingUtilities;
  * System properties:
  * cassette.record.source      name of the source to record instead of the monitor of the default output
  * cassette.record.input       complete input arguments for ffmpeg, separated by blanks (for the test bench)
+ * cassette.record.input2      the same for the second input of a mixed take (for the test bench)
  * cassette.record.folder      where the takes are stored
  * cassette.record.maxminutes  a take ends by itself after this time (default 60), so a forgotten
  *                             recording cannot fill the disk
@@ -58,11 +60,27 @@ final public class Recorder
     private double resultSeconds = 0;
     private String resultError = null;
 
-    private volatile boolean microphone = false;
+    /** What a take records. */
+    public enum Source
+    {
+        /** What the computer is playing: the monitor of the default output. In a call that is the others. */
+        COMPUTER,
+        /** The microphone: the default input. */
+        MICROPHONE,
+        /** Both mixed into one take. In a call that is the others and oneself. */
+        BOTH;
 
-    /** Whether the next take records the microphone (the default input) instead of what the computer plays. */
-    public void setMicrophone(boolean microphone) { this.microphone = microphone; }
-    public boolean isMicrophone()                 { return this.microphone; }
+        public Source next()
+        {
+            return values()[(this.ordinal() + 1) % values().length];
+        }
+    }
+
+    private volatile Source source = Source.COMPUTER;
+
+    /** What the next take records. */
+    public void setSource(Source source) { this.source = source == null ? Source.COMPUTER : source; }
+    public Source getSource()            { return this.source; }
 
     public boolean isAvailable()
     {
@@ -127,66 +145,119 @@ final public class Recorder
         return new File(root, name.isEmpty() ? "Tape" : name);
     }
 
-    /** The input arguments for ffmpeg and, as last element, a name for the display. */
-    static private List<String> getInput(boolean microphone) throws IOException
+    /** The inputs of a take for ffmpeg: one, or two that are mixed. */
+    static final private class Input
     {
-        String input = System.getProperty("cassette.record.input");
+        final List<String> arguments = new ArrayList<String>();
+        int count = 0;
+        String name = "";
 
-        if (input != null && !input.trim().isEmpty())
+        /** One more input. Each one ends by itself at the time limit. */
+        void add(List<String> input)
         {
-            List<String> arguments = new ArrayList<String>(Arrays.asList(input.trim().split("\\s+")));
+            this.arguments.addAll(Arrays.asList("-t", String.valueOf(getMaxSeconds())));
+            this.arguments.addAll(input);
+            this.count ++;
+        }
+    }
 
-            arguments.add("TEST");
+    static private String property(String key)
+    {
+        String value = System.getProperty(key);
 
-            return arguments;
+        return value == null ? "" : value.trim();
+    }
+
+    static private String findMonitor() throws IOException
+    {
+        String sink;
+
+        try
+        {
+            sink = Ffmpeg.run(Arrays.asList("pactl", "get-default-sink"), 5).trim();
+        }
+        catch (IOException e)
+        {
+            throw new IOException("Cannot find out what the computer is playing (pactl get-default-sink). "
+                    + "Name the source with -Dcassette.record.source=<source>.", e);
+        }
+
+        if (sink.isEmpty())
+            throw new IOException("The computer has no sound output to record from.");
+
+        return sink + ".monitor";
+    }
+
+    static private String findMicrophone() throws IOException
+    {
+        String source;
+
+        try
+        {
+            source = Ffmpeg.run(Arrays.asList("pactl", "get-default-source"), 5).trim();
+        }
+        catch (IOException e)
+        {
+            throw new IOException("Cannot find the microphone (pactl get-default-source).", e);
+        }
+
+        // Without any input the sound server offers the monitor of the output as its default source
+        if (source.isEmpty() || source.endsWith(".monitor"))
+            throw new IOException("The computer has no microphone or other sound input.");
+
+        return source;
+    }
+
+    static private Input getInput(Source source) throws IOException
+    {
+        Input input = new Input();
+        String test = property("cassette.record.input");
+
+        if (!test.isEmpty())
+        {
+            input.add(Arrays.asList(test.split("\\s+")));
+
+            if (source == Source.BOTH)
+            {
+                String second = property("cassette.record.input2");
+
+                input.add(Arrays.asList((second.isEmpty() ? test : second).split("\\s+")));
+            }
+
+            input.name = "TEST";
+
+            return input;
         }
 
         // A take comes from the sound server of a Linux desktop (PulseAudio or PipeWire), Windows has none
         if (System.getProperty("os.name", "").startsWith("Windows"))
             throw new IOException("Recording is not available on Windows. It needs the sound server of a Linux desktop.");
 
-        String source = System.getProperty("cassette.record.source");
+        String named = property("cassette.record.source");
 
-        if ((source == null || source.trim().isEmpty()) && microphone)
+        if (!named.isEmpty())
         {
-            try
-            {
-                source = Ffmpeg.run(Arrays.asList("pactl", "get-default-source"), 5).trim();
-            }
-            catch (IOException e)
-            {
-                throw new IOException("Cannot find the microphone (pactl get-default-source).", e);
-            }
+            input.add(Arrays.asList("-f", "pulse", "-i", named));
+            input.name = named.endsWith(".monitor") ? "MONITOR" : "LINE";
 
-            // Without any input the sound server offers the monitor of the output as its default source
-            if (source.isEmpty() || source.endsWith(".monitor"))
-                throw new IOException("The computer has no microphone or other sound input.");
-
-            return new ArrayList<String>(Arrays.asList("-f", "pulse", "-i", source, "MIC"));
+            return input;
         }
 
-        if (source == null || source.trim().isEmpty())
-        {
-            String sink;
+        if (source != Source.MICROPHONE)
+            input.add(Arrays.asList("-f", "pulse", "-i", findMonitor()));
 
-            try
-            {
-                sink = Ffmpeg.run(Arrays.asList("pactl", "get-default-sink"), 5).trim();
-            }
-            catch (IOException e)
-            {
-                throw new IOException("Cannot find out what the computer is playing (pactl get-default-sink). "
-                        + "Name the source with -Dcassette.record.source=<source>.", e);
-            }
+        if (source != Source.COMPUTER)
+            input.add(Arrays.asList("-f", "pulse", "-i", findMicrophone()));
 
-            if (sink.isEmpty())
-                throw new IOException("The computer has no sound output to record from.");
+        input.name = source == Source.BOTH ? "PC+MIC" : source == Source.MICROPHONE ? "MIC" : "MONITOR";
 
-            source = sink + ".monitor";
-        }
-
-        return new ArrayList<String>(Arrays.asList("-f", "pulse", "-i", source.trim(), source.trim().endsWith(".monitor") ? "MONITOR" : "LINE"));
+        return input;
     }
+
+    /** Two inputs become one sound: both to the format of the take, added without making either quieter, peaks held below full scale. */
+    static final private String MIX = "[0:a:0]aresample=" + SAMPLE_RATE + ":async=1,aformat=sample_fmts=fltp:channel_layouts=stereo[one];"
+            + "[1:a:0]aresample=" + SAMPLE_RATE + ":async=1,aformat=sample_fmts=fltp:channel_layouts=stereo[two];"
+            + "[one][two]amix=inputs=2:duration=longest:normalize=0,alimiter=limit=0.95:level=0,asplit=2[file][meter]";
 
     /**
      * Starts a take. Returns at once, the listener gets the result when the take has ended: after
@@ -197,8 +268,9 @@ final public class Recorder
         if (this.process != null)
             throw new IOException("A recording is already running.");
 
-        List<String> input = getInput(this.microphone);
-        String name = input.remove(input.size() - 1);
+        Input input = getInput(this.source);
+        String name = input.name;
+        String file = input.count > 1 ? "[file]" : "0:a:0", meter = input.count > 1 ? "[meter]" : "0:a:0";
         File folder = target.getAbsoluteFile().getParentFile();
 
         Files.createDirectories(folder.toPath());
@@ -206,10 +278,14 @@ final public class Recorder
         File part = new File(folder, target.getName() + ".part");
         File log = File.createTempFile("cassette-record", ".log");
 
-        List<String> command = new ArrayList<String>(Arrays.asList(Ffmpeg.getFfmpeg(), "-hide_banner", "-loglevel", "error", "-y", "-t", String.valueOf(getMaxSeconds())));
+        List<String> command = new ArrayList<String>(Arrays.asList(Ffmpeg.getFfmpeg(), "-hide_banner", "-loglevel", "error", "-y"));
 
-        command.addAll(input);
-        command.addAll(Arrays.asList("-map", "0:a:0", "-ac", String.valueOf(CHANNELS), "-ar", String.valueOf(SAMPLE_RATE), "-c:a", "flac", "-sample_fmt", "s16"));
+        command.addAll(input.arguments);
+
+        if (input.count > 1)
+            command.addAll(Arrays.asList("-filter_complex", MIX));
+
+        command.addAll(Arrays.asList("-map", file, "-ac", String.valueOf(CHANNELS), "-ar", String.valueOf(SAMPLE_RATE), "-c:a", "flac", "-sample_fmt", "s16"));
 
         if (tags != null)
         {
@@ -222,7 +298,7 @@ final public class Recorder
 
         // second output: the same sound as plain samples for the level meters and the clock
         command.addAll(Arrays.asList("-f", "flac", part.getPath(),
-                "-map", "0:a:0", "-ac", String.valueOf(CHANNELS), "-ar", String.valueOf(SAMPLE_RATE), "-f", "s16le", "-"));
+                "-map", meter, "-ac", String.valueOf(CHANNELS), "-ar", String.valueOf(SAMPLE_RATE), "-f", "s16le", "-"));
 
         final Process process;
 

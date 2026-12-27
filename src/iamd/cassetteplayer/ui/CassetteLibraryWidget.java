@@ -40,6 +40,9 @@ public class CassetteLibraryWidget extends GraphicsPanel
     CassetteLibraryDataModel dataModel;
     protected Point currentMouseLocation;
     private int hoverCassette, forceHoverCassette;
+
+    /** Fork: true while the mouse is over a cassette, false over the free part of the shelf. */
+    public boolean isOverCassette() { return this.hoverCassette != -1; }
     /** Where each cassette was painted last, by its number in the shelf. */
     final private java.util.Map<Integer, Shape> paintedOutlines = new java.util.HashMap<Integer, Shape>();
 
@@ -305,6 +308,7 @@ public class CassetteLibraryWidget extends GraphicsPanel
                         
                         String message1 = Texts.t("Drag music files");
                         String message2 = Texts.t("to create a new cassette.");
+                        String message3 = Texts.t("Right-click for a blank cassette.");
                         
                         g2.setFont(font);
                         
@@ -314,8 +318,17 @@ public class CassetteLibraryWidget extends GraphicsPanel
                             g2.translate(CassettePainter.CASSETTE_IMAGE_SIZE.getWidth() / 2,
                                     CassettePainter.CASSETTE_IMAGE_SIZE.getHeight() / 2);
                             
-                            g2.drawString(message1, - g2.getFontMetrics().stringWidth(message1) / 2, -50);
-                            g2.drawString(message2, - g2.getFontMetrics().stringWidth(message2) / 2, 50);
+                            g2.drawString(message1, - g2.getFontMetrics().stringWidth(message1) / 2, -75);
+                            g2.drawString(message2, - g2.getFontMetrics().stringWidth(message2) / 2, 15);
+
+                            // the third line is the longest: it is set smaller until it fits between the dashes
+                            double room = CassettePainter.CASSETTE_IMAGE_SIZE.getWidth() - 180;
+                            int wide = g2.getFontMetrics().stringWidth(message3);
+
+                            if (wide > room)
+                                g2.setFont(font.deriveFont((float) (font.getSize2D() * room / wide)));
+
+                            g2.drawString(message3, - g2.getFontMetrics().stringWidth(message3) / 2, 105);
                         }
                         
                         float strokeScale = Math.max(.001f, (float) tx2.getScaleX());

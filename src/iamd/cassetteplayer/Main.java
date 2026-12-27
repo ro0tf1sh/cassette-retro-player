@@ -57,7 +57,7 @@ import net.iharder.dnd.FileDrop;
 public class Main
 {
 	// Fork: the fork counts its own versions. The original it started from is 0.1.2.
-	private static final String VERSION = "0.66.1";
+	private static final String VERSION = "0.67";
 
 
     /** Fork: a take has ended. Puts the file on the cassette as the last track of the side it was recorded on. */
@@ -146,7 +146,7 @@ public class Main
         sounds.setEnabled(main.deckSettings.isSounds());
         main.playerButtonWidget.setClickEnabled(main.deckSettings.isSounds());
         Loudness.setEnabled(main.deckSettings.isLevelling());
-        main.recorder.setMicrophone(main.deckSettings.isMicrophone());
+        main.recorder.setSource(main.deckSettings.getRecordSource());
 
         /** Frame the track search winds to, -1 while nobody searches. */
         final int[] searchTarget = { -1 };
@@ -258,6 +258,28 @@ public class Main
         if (!java.awt.GraphicsEnvironment.isHeadless())
             iamd.cassetteplayer.ui.FileDropZone.install(main.libraryWidget, fileDropListener);
 
+        // Fork: a right-click on the free part of the shelf offers a blank cassette, no music file is needed for one
+        main.libraryWidget.addMouseListener(new java.awt.event.MouseAdapter()
+        {
+            // the trigger arrives on press under Linux and macOS and on release under Windows
+            @Override
+            public void mousePressed(java.awt.event.MouseEvent e) { offer(e); }
+
+            @Override
+            public void mouseReleased(java.awt.event.MouseEvent e) { offer(e); }
+
+            private void offer(java.awt.event.MouseEvent e)
+            {
+                if (!e.isPopupTrigger() || main.libraryWidget.isOverCassette())
+                    return;
+
+                JPopupMenu menu = new JPopupMenu();
+
+                menu.add(createBlankCassetteMenu(libraryDataModel, playerDataModel));
+                menu.show(e.getComponent(), e.getX(), e.getY());
+            }
+        });
+
         libraryDataModel.addListener(new CassetteLibraryDataModel.Listener()
         {
             @Override
@@ -321,6 +343,7 @@ public class Main
                     findMissingMenuItem.setEnabled(missing > 0);
                     findMissingMenuItem.setToolTipText(missing == 0 ? Texts.t("Every file of every cassette is in its place") : Texts.t("Look in a folder for music that was moved or converted, in all cassettes"));
                     menu.addSeparator();
+                    menu.add(createBlankCassetteMenu(libraryDataModel, playerDataModel));
                     menu.add(findMissingMenuItem);
 
                     findMissingMenuItem.addActionListener(new ActionListener()
@@ -764,7 +787,7 @@ public class Main
                 sounds.setEnabled(main.deckSettings.isSounds());
                 main.playerButtonWidget.setClickEnabled(main.deckSettings.isSounds());
                 Loudness.setEnabled(main.deckSettings.isLevelling());
-                main.recorder.setMicrophone(main.deckSettings.isMicrophone());
+                main.recorder.setSource(main.deckSettings.getRecordSource());
 
                 // only when levelling was just switched on: this walks through every file of the library,
                 // and it used to do so at every key of the deck
@@ -904,6 +927,42 @@ public class Main
         }
 
         Loudness.request(files, first != null);
+    }
+
+    /** Fork: the menu that puts a blank cassette of one of the usual lengths on the shelf. */
+    static private javax.swing.JMenu createBlankCassetteMenu(CassetteLibraryDataModel libraryDataModel, CassettePlayerDataModel playerDataModel)
+    {
+        javax.swing.JMenu menu = new javax.swing.JMenu(Texts.t("New blank cassette"));
+
+        for (final int minutes : Cassette.TAPE_LENGTHS)
+        {
+            JMenuItem item = new JMenuItem("C" + minutes + "  (2 \u00d7 " + minutes / 2 + " min)");
+
+            item.setToolTipText(Texts.t("An empty tape of this length, to record on"));
+            item.addActionListener(e -> addBlankCassette(libraryDataModel, playerDataModel, minutes));
+            menu.add(item);
+        }
+
+        return menu;
+    }
+
+    /** Fork: puts a blank cassette at the end of the shelf and returns it, null if that failed. */
+    static public Cassette addBlankCassette(CassetteLibraryDataModel libraryDataModel, CassettePlayerDataModel playerDataModel, int minutes)
+    {
+        try
+        {
+            Cassette cassette = Cassette.createBlank(playerDataModel, minutes);
+
+            libraryDataModel.addCassette(cassette);
+
+            return cassette;
+        }
+        catch (IOException | JavaLayerException | CannotReadException | TagException | ReadOnlyFileException | InvalidAudioFrameException | RuntimeException e)
+        {
+            ErrorMessage.showErrorMessage(e);
+
+            return null;
+        }
     }
 
     /** Fork: asks for a track with the search window and goes there. */

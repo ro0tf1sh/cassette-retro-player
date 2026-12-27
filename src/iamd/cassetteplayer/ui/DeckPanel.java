@@ -93,6 +93,12 @@ public class DeckPanel extends JComponent
         }
     }
 
+
+    // Fork: the three sources of a take, in the order of Recorder.Source: on the key, in the tip of REC, in the tip of the key
+    static final private String[] RECORD_KEY = { "PC", "MIC", "P+M" };
+    static final private String[] RECORD_WHAT = { "what the computer is playing", "the microphone", "what the computer is playing and the microphone together" };
+    static final private String[] RECORD_SOURCE = { "what the computer is playing", "the microphone (the default input of the computer)",
+            "what the computer is playing and the microphone, mixed (in a call that is the others and you)" };
     final private ArrayList<Listener> listeners = new ArrayList<Listener>();
     final private ArrayList<Hit> hits = new ArrayList<Hit>();
 
@@ -996,7 +1002,8 @@ public class DeckPanel extends JComponent
         if (tracks.isEmpty())
             text = "NO TAPE";
         else if (tracks.get(index).file == null)
-            text = "END OF SIDE " + side.getSide();
+            // a side with nothing on it, as on a blank cassette, has no end to announce
+            text = music == 0 ? "BLANK TAPE" : "END OF SIDE " + side.getSide();
         else
         {
             MP3FilePlayerWrapper track = tracks.get(index);
@@ -1156,18 +1163,18 @@ public class DeckPanel extends JComponent
         else if (recording)
             tip = "Recording: press again (or stop) to end the take";
         else
-            tip = "Record " + (this.settings.isMicrophone() ? "the microphone" : "what the computer is playing") + " onto this side of the cassette, as a new track at its end";
+            tip = "Record " + RECORD_WHAT[this.settings.getRecordSource().ordinal()] + " onto this side of the cassette, as a new track at its end";
 
         label(g2, "RECORD", x, y + 9);
 
-        key(g2, x + 50, y + 13, 24, 22, this.settings.isMicrophone() ? "MIC" : "PC", this.settings.isMicrophone(), available && !recording,
-                "Source of a take: " + (this.settings.isMicrophone() ? "the microphone (the default input of the computer)" : "what the computer is playing")
-                + ". Press to change", new Runnable()
+        key(g2, x + 50, y + 13, 24, 22, RECORD_KEY[this.settings.getRecordSource().ordinal()],
+                this.settings.getRecordSource() != iamd.cassetteplayer.audio.Recorder.Source.COMPUTER, available && !recording,
+                "Source of a take: " + RECORD_SOURCE[this.settings.getRecordSource().ordinal()] + ". Press to change", new Runnable()
         {
             @Override
             public void run()
             {
-                settings.setMicrophone(!settings.isMicrophone());
+                settings.setRecordSource(settings.getRecordSource().next());
                 fireSettingsChanged();
             }
         });

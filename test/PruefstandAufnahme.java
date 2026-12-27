@@ -38,6 +38,25 @@ public class PruefstandAufnahme
     static List<File> dateien(File ordner) throws Exception { List<File> l = new ArrayList<>(); if (ordner.isDirectory()) try (var s = Files.walk(ordner.toPath())) { s.filter(Files::isRegularFile).forEach(p -> l.add(p.toFile())); } Collections.sort(l); return l; }
     static long ffmpegReste() { try { Loudness.waitUntilIdle(30000); } catch (InterruptedException e) { } return ProcessHandle.current().descendants().filter(p -> p.isAlive() && p.info().command().orElse("").contains("ffmpeg")).count(); }
     static double dauer(File f) throws Exception { return Double.parseDouble(Ffmpeg.run(Arrays.asList(Ffmpeg.getFfprobe(), "-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", f.getPath()), 20).trim()); }
+    /** Pegel eines Tons dieser Frequenz in der Datei, in dB unter Vollaussteuerung (Goertzel ueber die Mitte der Datei). */
+    static double pegel(File f, double hertz) throws Exception
+    {
+        File roh = File.createTempFile("pegel", ".raw");
+        try
+        {
+            Ffmpeg.run(Arrays.asList(Ffmpeg.getFfmpeg(), "-v", "error", "-y", "-i", f.getPath(), "-ac", "1", "-ar", "48000", "-f", "s16le", roh.getPath()), 30);
+            byte[] b = Files.readAllBytes(roh.toPath());
+            int n = Math.min(48000, b.length / 2 - 9600), ab = (b.length / 2 - n) / 2;
+            double re = 0, im = 0;
+            for (int i = 0; i < n; i ++)
+            {
+                double s = (short) ((b[2 * (ab + i) + 1] << 8) | (b[2 * (ab + i)] & 0xff)) / 32768.0, w = 0.5 - 0.5 * Math.cos(2 * Math.PI * i / n);
+                re += s * w * Math.cos(2 * Math.PI * hertz * i / 48000); im += s * w * Math.sin(2 * Math.PI * hertz * i / 48000);
+            }
+            return 20 * Math.log10(Math.max(1e-9, 4 * Math.sqrt(re * re + im * im) / n));
+        }
+        finally { roh.delete(); }
+    }
     static String probe(File f, String was) throws Exception { return Ffmpeg.run(Arrays.asList(Ffmpeg.getFfprobe(), "-v", "error", "-show_entries", was, "-of", "csv=p=0", f.getPath()), 20).trim(); }
 
     public static void main(String[] a) throws Exception
@@ -93,8 +112,10 @@ public class PruefstandAufnahme
         pruefe("kein Fehler gemeldet, kein ffmpeg uebrig", main.lastRecordingError == null && ffmpegReste() == 0);
 
         // --- Quelle der Aufnahme am Deck
-        pruefe("Taste Quelle: stellt auf Mikrofon", druecke("Source of a take") && main.deckSettings.isMicrophone() && rec.isMicrophone());
-        pruefe("Taste Quelle: stellt zurueck auf den Rechner", druecke("Source of a take") && !main.deckSettings.isMicrophone() && !rec.isMicrophone());
+        pruefe("Taste Quelle: stellt auf Mikrofon", druecke("Source of a take") && main.deckSettings.getRecordSource() == Recorder.Source.MICROPHONE && rec.getSource() == Recorder.Source.MICROPHONE);
+        pruefe("Taste Quelle: stellt auf Rechner und Mikrofon zusammen", druecke("Source of a take") && main.deckSettings.getRecordSource() == Recorder.Source.BOTH && rec.getSource() == Recorder.Source.BOTH);
+        pruefe("Taste Quelle: gemerkt fuer den naechsten Start", new iamd.cassetteplayer.model.DeckSettings().getRecordSource() == Recorder.Source.BOTH);
+        pruefe("Taste Quelle: stellt zurueck auf den Rechner", druecke("Source of a take") && main.deckSettings.getRecordSource() == Recorder.Source.COMPUTER && rec.getSource() == Recorder.Source.COMPUTER);
         double spule2 = main.playerWidget.getRotation();
         Thread.sleep(300);
         pruefe("ohne Aufnahme stehen die Spulen", main.playerWidget.getRotation() == spule2);
@@ -159,6 +180,37 @@ public class PruefstandAufnahme
         int[] idx = { 0 }; auf(() -> idx[0] = A.getCurrentTrackIndex());
         pruefe("Titelende nach sieben Aenderungen der Seite: weiter bei Titel 2 (ist " + (idx[0] + 1) + ")", weiter && idx[0] == 1 && pm.getStatus() == Status.PLAY);
         auf(() -> main.playerButtonWidget.doClick(Status.STOP));
+
+        // --- Leerkassette: aufnehmen, ohne vorher eine Musikdatei zu haben
+        Cassette[] leer = { null };
+        auf(() -> { leer[0] = Main.addBlankCassette(lib, pm, 46); lib.setCurrentCassetteIndex(null, lib.getCassettes().length - 1); });
+        CassetteSide LA = leer[0].getCassetteSide(Cassette.Side.A), LB = leer[0].getCassetteSide(Cassette.Side.B);
+        pruefe(String.format("Leerkassette C46 im Laufwerk: %.2f s je Seite, kein Titel", LA.getDurationSeconds()), lib.getCurrentCassette() == leer[0] && Math.abs(LA.getDurationSeconds() - 1380) < 0.05 && Math.abs(LB.getDurationSeconds() - 1380) < 0.05 && LA.getAudioPlayersWithNoNoise().isEmpty());
+        pruefe("Leerkassette: REC startet die Aufnahme", druecke("Record") && rec.isRecording());
+        Thread.sleep(2600);
+        pruefe("Leerkassette: REC beendet die Aufnahme", druecke("Record") && warte(8, () -> !rec.isRecording()) && warte(8, () -> LA.getAudioPlayersWithNoNoise().size() == 1));
+        File aufLeer = LA.getAudioPlayersWithNoNoise().isEmpty() ? null : LA.getAudioPlayersWithNoNoise().get(0).file;
+        pruefe(String.format("Leerkassette: die Aufnahme ist der erste Titel der Seite A (%s), die Seite bleibt %.2f s lang, Seite B bleibt leer, der Name bleibt %s", aufLeer, LA.getDurationSeconds(), LA.getHeaderLine()),
+                aufLeer != null && aufLeer.isFile() && aufLeer.getParentFile().equals(new File(ablage, "C46")) && LA.getAudioPlayers().get(0).file != null && Math.abs(LA.getDurationSeconds() - 1380) < 0.05
+                && Math.abs(LB.getDurationSeconds() - 1380) < 0.05 && LB.getAudioPlayersWithNoNoise().isEmpty() && "C46".equals(LA.getHeaderLine()) && LA.getBodyText() != null && LA.getBodyText().startsWith("Recording "));
+        int anfang = leer[0].getCurrentFrame();
+        auf(() -> main.playerButtonWidget.doClick(Status.PLAY));
+        pruefe("Leerkassette: das Band steht am Anfang der Aufnahme (" + anfang + ") und PLAY spielt sie", anfang <= 2 && warte(4, () -> pm.getStatus() == Status.PLAY && leer[0].getCurrentFrame() > anfang + 20));
+        auf(() -> main.playerButtonWidget.doClick(Status.STOP));
+
+        // --- Zwei Quellen zusammen: der Rechner (Testton 440 Hz) und das Mikrofon (Testton 1000 Hz) landen in einer Aufnahme
+        System.setProperty("cassette.record.input2", "-readrate 1 -readrate_initial_burst 0.02 -f lavfi -i sine=frequency=1000:sample_rate=16000");
+        auf(() -> { main.deckSettings.setRecordSource(Recorder.Source.BOTH); rec.setSource(Recorder.Source.BOTH); });
+        pruefe("zwei Quellen: REC startet", druecke("Record") && rec.isRecording());
+        Thread.sleep(3000);
+        double sekBeide = rec.getSeconds();
+        pruefe("zwei Quellen: REC beendet", druecke("Record") && warte(8, () -> !rec.isRecording()) && warte(8, () -> LA.getAudioPlayersWithNoNoise().size() == 2));
+        File beide = LA.getAudioPlayersWithNoNoise().size() == 2 ? LA.getAudioPlayersWithNoNoise().get(1).file : null;
+        double p440 = beide == null ? -99 : pegel(beide, 440), p1000 = beide == null ? -99 : pegel(beide, 1000), p700 = beide == null ? -99 : pegel(beide, 700);
+        pruefe(String.format("zwei Quellen: %.2f s, in der Datei stecken beide Toene (440 Hz %.1f dB, 1000 Hz %.1f dB, dazwischen bei 700 Hz %.1f dB), Stereo 48 kHz: %s", sekBeide, p440, p1000, p700, beide == null ? "" : probe(beide, "stream=channels,sample_rate")),
+                beide != null && sekBeide > 2.0 && sekBeide < 4.2 && p440 > -30 && p1000 > -30 && Math.abs(p440 - p1000) < 3 && p700 < -60 && probe(beide, "stream=channels,sample_rate").replace("\n", "").matches(".*(2,48000|48000,2).*"));
+        auf(() -> { main.deckSettings.setRecordSource(Recorder.Source.COMPUTER); rec.setSource(Recorder.Source.COMPUTER); });
+        System.clearProperty("cassette.record.input2");
 
         pruefe("am Ende: " + dateien(ablage).size() + " Dateien, alle .flac, kein ffmpeg uebrig", dateien(ablage).stream().allMatch(f -> f.getName().endsWith(".flac")) && ffmpegReste() == 0);
         auf(() -> { b[0] = male(); }); ImageIO.write(b[0], "png", new File(bilder, "aufnahme-fertig.png"));

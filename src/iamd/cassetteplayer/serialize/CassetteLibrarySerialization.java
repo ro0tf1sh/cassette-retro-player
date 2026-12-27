@@ -211,6 +211,11 @@ public class CassetteLibrarySerialization
             JSONObject cassette = new JSONObject();
             cassette.put("design", design);
             cassette.put("status", status);
+
+            // Fork: only a blank cassette has a length of its own, every other one is as long as its tracks
+            if (inputCassette.getTapeMinutes() > 0)
+                cassette.put("tapeMinutes", inputCassette.getTapeMinutes());
+
             cassette.put("sideA", createSide(inputCassette.getCassetteSide(iamd.cassetteplayer.Cassette.Side.A)));
             cassette.put("sideB", createSide(inputCassette.getCassetteSide(iamd.cassetteplayer.Cassette.Side.B)));
 
@@ -272,6 +277,9 @@ public class CassetteLibrarySerialization
 
                 iamd.cassetteplayer.Cassette inputCassette = new Cassette(playerDataModel, audioFilesA, audioFilesB);
 
+                if (cassette.optInt("tapeMinutes", 0) > 0)
+                    inputCassette.setTapeMinutes(cassette.getInt("tapeMinutes"));
+
                 JSONObject design = cassette.getJSONObject("design");
                 inputCassette.getDesignDataModel().setDesign(CassetteDesign.valueOf(design.getString("type")));
                 inputCassette.getDesignDataModel().setHeaderFontFamily(design.getString("headerFontFamily"));
@@ -293,8 +301,9 @@ public class CassetteLibrarySerialization
                 
                 inputCassette.getCassetteSide(Side.A).setHeaderLine(sideA.getString("headerLine"));
                 inputCassette.getCassetteSide(Side.B).setHeaderLine(sideB.getString("headerLine"));
-                inputCassette.getCassetteSide(Side.A).setBodyText(sideA.getString("bodyText"));
-                inputCassette.getCassetteSide(Side.B).setBodyText(sideB.getString("bodyText"));
+                // a side without a title on it has no body text, and a text that is not there is not stored
+                inputCassette.getCassetteSide(Side.A).setBodyText(sideA.optString("bodyText", null));
+                inputCassette.getCassetteSide(Side.B).setBodyText(sideB.optString("bodyText", null));
                 
                 libraryDataModel.addCassette(inputCassette);
             }

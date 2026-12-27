@@ -35,7 +35,9 @@ public class DeckSettings
     private boolean dolby = preferences.getBoolean("dolby", true);
     private boolean levelling = preferences.getBoolean("levelling", true);
     private boolean memoryStop = preferences.getBoolean("memoryStop", false);
-    private boolean microphone = preferences.getBoolean("recordMicrophone", false);
+    // "recordMicrophone" is what versions up to 0.66.1 stored, when a take had only two sources
+    private iamd.cassetteplayer.audio.Recorder.Source recordSource = read(iamd.cassetteplayer.audio.Recorder.Source.class, "recordSource",
+            preferences.getBoolean("recordMicrophone", false) ? iamd.cassetteplayer.audio.Recorder.Source.MICROPHONE : iamd.cassetteplayer.audio.Recorder.Source.COMPUTER);
 
     private <E extends Enum<E>> E read(Class<E> type, String key, E fallback)
     {
@@ -57,8 +59,8 @@ public class DeckSettings
     public boolean isLevelling()        { return this.levelling; }
     /** Rewinding stops where the counter reads 000. */
     public boolean isMemoryStop()       { return this.memoryStop; }
-    /** A take records the microphone (the default input) instead of what the computer plays. */
-    public boolean isMicrophone()       { return this.microphone; }
+    /** What a take records: what the computer plays, the microphone, or both. */
+    public iamd.cassetteplayer.audio.Recorder.Source getRecordSource() { return this.recordSource; }
 
     public void setLevelling(boolean levelling)
     {
@@ -72,10 +74,10 @@ public class DeckSettings
         this.preferences.putBoolean("memoryStop", memoryStop);
     }
 
-    public void setMicrophone(boolean microphone)
+    public void setRecordSource(iamd.cassetteplayer.audio.Recorder.Source recordSource)
     {
-        this.microphone = microphone;
-        this.preferences.putBoolean("recordMicrophone", microphone);
+        this.recordSource = recordSource;
+        this.preferences.put("recordSource", recordSource.name());
     }
 
     public void setAutoReverse(AutoReverse autoReverse)

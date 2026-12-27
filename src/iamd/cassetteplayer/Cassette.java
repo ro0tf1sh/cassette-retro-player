@@ -126,23 +126,66 @@ public class Cassette
         // the same number of frames, which is the same time only while every track has frames of the same
         // length. With Opus (24 ms a frame) next to MP3 (26 ms) the sides differed by up to minutes.
         // The shorter side is filled with blank tape up to the length of the longer one, to the frame.
-        CassetteSide shorter = sideA.getDurationSeconds() <= sideB.getDurationSeconds() ? sideA : sideB;
-        CassetteSide longer = shorter == sideA ? sideB : sideA;
-        int blankFrames = (int) Math.round((longer.getDurationSeconds() - shorter.getDurationSeconds()) / BLANK_FRAME_SECONDS);
+        // A blank cassette has the length that is printed on it, as long as what is recorded on it fits.
+        double sideSeconds = Math.max(Math.max(sideA.getDurationSeconds(), sideB.getDurationSeconds()), this.tapeMinutes * 30.);
 
-        while (blankFrames > 0)
+        for (CassetteSide side : new CassetteSide[] { sideA, sideB })
         {
-            MP3FilePlayerWrapper blank = MP3FilePlayerWrapper.createNoise(this.playerDataModel, blankFrames);
+            int blankFrames = (int) Math.round((sideSeconds - side.getDurationSeconds()) / BLANK_FRAME_SECONDS);
 
-            if (blank.getTotalFrameCount() <= 0)
-                break;
+            while (blankFrames > 0)
+            {
+                MP3FilePlayerWrapper blank = MP3FilePlayerWrapper.createNoise(this.playerDataModel, blankFrames);
 
-            shorter.getAudioPlayers().add(blank);
-            blankFrames -= blank.getTotalFrameCount();
+                if (blank.getTotalFrameCount() <= 0)
+                    break;
+
+                side.getAudioPlayers().add(blank);
+                blankFrames -= blank.getTotalFrameCount();
+            }
         }
         
         sideA.initialize();
         sideB.initialize();
+    }
+
+    /** Fork: the lengths a blank cassette is sold in, in minutes for both sides together. */
+    static final public int[] TAPE_LENGTHS = { 46, 60, 90, 120 };
+
+    /** Fork: minutes of tape on both sides together, as printed on a blank cassette (60 for a C60). 0: as long as its tracks. */
+    private int tapeMinutes = 0;
+
+    /**
+     * Fork: a blank cassette, for recording. Both sides are blank tape of half the length, and it stays
+     * that long while what is recorded on a side fits. Its name is its length, "C60".
+     */
+    static public Cassette createBlank(CassettePlayerDataModel playerDataModel, int minutes)
+            throws FileNotFoundException, IOException, JavaLayerException, CannotReadException, TagException, ReadOnlyFileException, InvalidAudioFrameException
+    {
+        if (minutes <= 0)
+            throw new IllegalArgumentException("A blank cassette needs a length: " + minutes);
+
+        Cassette cassette = new Cassette(playerDataModel, new ArrayList<MP3CachedData>(), new ArrayList<MP3CachedData>());
+
+        cassette.setTapeMinutes(minutes);
+
+        for (Side side : Side.values())
+            cassette.getCassetteSide(side).setPrintedText("C" + minutes, "");
+
+        return cassette;
+    }
+
+    public int getTapeMinutes()
+    {
+        return this.tapeMinutes;
+    }
+
+    /** Fork: sets the length of the tape, see createBlank. What is written on the cassette is printed anew. */
+    public void setTapeMinutes(int minutes) throws IOException, JavaLayerException, CannotReadException, TagException, ReadOnlyFileException, InvalidAudioFrameException
+    {
+        this.tapeMinutes = Math.max(0, minutes);
+
+        this.initialize();
     }
 
     /** Fork: length of a frame of the blank tape (MP3 at 44.1 kHz). */

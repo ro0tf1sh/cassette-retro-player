@@ -23,7 +23,7 @@ around them and plays modern formats.
 | **VU meters** | Two needles that follow the music. |
 | **Same loudness** | Every track is measured once (EBU R 128) and played at the same level, so a quiet song from 1975 does not drown next to a loud one from 2015. Never turned up into clipping. |
 | **Find** | `Ctrl+F` searches artist, title, album and cassette names across the whole shelf and winds the right tape to the right place. |
-| **Record** | The REC key records what the computer is playing, or the microphone, as a new track at the end of the side (FLAC). |
+| **Record** | The REC key records what the computer is playing, the microphone, or both together, as a new track at the end of the side (FLAC). |
 | **Media keys** | Play/pause, stop, next and previous on your keyboard, headset and desktop media applet (MPRIS). |
 | **The case** | Flip the case open for the track list of both sides. |
 | **A big shelf** | The shelf scrolls, the cassettes keep a readable size however many you own. |
@@ -46,8 +46,9 @@ Every key shows a tip when the mouse rests on it.
 | | |
 |---|---|
 | Drag music files or a playlist onto the shelf | makes a new cassette. The files are split over side A and side B so that both sides play equally long. |
+| Right click on the free part of the shelf, **New blank cassette** | puts an empty C46, C60, C90 or C120 on the shelf, to record on. No music file is needed. Both sides are blank tape of half that length; what you record lands at the start of the side, the rest stays blank. |
 | Left click on a cassette | puts it into the deck |
-| Right click on a cassette | **Edit case design**, **Edit content**, **Delete**, and **Find missing files** if a file of a cassette is not where it was |
+| Right click on a cassette | **Edit case design**, **Edit content**, **Delete**, **New blank cassette**, and **Find missing files** if a file of a cassette is not where it was |
 | Mouse wheel | scrolls the shelf |
 | `Ctrl` + mouse wheel | more or fewer cassettes in a row |
 | `←` `→` `↑` `↓`, `Enter` | choose a cassette, put it into the deck |
@@ -93,7 +94,7 @@ The mouse wheel over the cassette changes the volume.
 | **CASE** LIST | opens the case with the track list of both sides, the running track is marked. A click on the case closes it. |
 | FIND | searches artist, title, album and cassette names in all cassettes. Several words narrow the search. `Enter` or a double click winds the tape to the track and plays. |
 | **RECORD** REC | records onto this side as a new track at its end. Pressed again (or Stop) ends the take. The lamp is red while recording, counter, time and reels run along. |
-| PC / MIC | what REC records: what the computer is playing, or the microphone |
+| PC / MIC / P+M | what REC records: what the computer is playing, the microphone, or both mixed into one take. In a call, PC is the others and P+M is the others and you. |
 | **TAPE MACHINE**, **TAPE**, **DOLBY NR** | remote control for an external tape simulation, see [below](#the-tape-machine-keys). Dark without one. |
 
 ## Requirements
@@ -108,23 +109,25 @@ Whatever is missing switches its own feature off; the player still starts.
 
 ## Install
 
-Version 0.66.1 comes as a package for Debian 13 (trixie) and for Fedora 45, on the
+Version 0.67 comes as a package for Debian 13 (trixie) and for Fedora 45, on the
 [releases page](https://github.com/ro0tf1sh/cassette-retro-player/releases). Both bring the Java runtime
 and ffmpeg with them as dependencies and put "Cassette Retro Player" into the menu of the desktop.
 
 Debian and what is built on it:
 
 ```bash
-sudo apt install ./cassette-retro-player_0.66.1-1_all.deb
+sudo apt install ./cassette-retro-player_0.67-1_all.deb
 ```
 
 Fedora:
 
 ```bash
-sudo dnf install ./cassette-retro-player-0.66.1-1.fc45.noarch.rpm
+sudo dnf install ./cassette-retro-player-0.67-1.fc45.noarch.rpm
 ```
 
-The packages are built with `packaging/build-deb.sh` and `packaging/build-rpm.sh`.
+The packages are built with `packaging/build-deb.sh` and `packaging/build-rpm.sh`. `packaging/build-windows.sh`
+builds a folder for Windows (64 bit) with a Java runtime of its own and a starter exe. Recording needs the
+sound server of a Linux desktop and is not there on Windows.
 
 ## Build and run
 

@@ -239,16 +239,18 @@ public class CassettePlayerWidget extends GraphicsPanel
 
             this.rotation += factor;
 
-            // Fork: the whole picture three times a second, which is enough for everything that changes
+            // Fork: the whole picture about twice a second, which is enough for everything that changes
             // slowly. In between only the reels and the tape window, and only while they move and can be
             // seen. Painting everything 33 times a second kept one processor core busy.
-            if (++ this.idleTicks >= 10)
+            if (++ this.idleTicks >= 14)
             {
                 this.idleTicks = 0;
                 repaint();
             }
-            else if (factor != 0 && !this.caseShown)
+            else if (factor != 0 && !this.caseShown && (Math.abs(factor) > 1 || this.idleTicks % 2 == 0))
             {
+                // Playing, the reels turn slowly: every second step is enough (17 pictures a second).
+                // Winding they are painted at every step.
                 java.awt.Rectangle moving = currentCassette.getMovingBounds();
 
                 if (moving == null)

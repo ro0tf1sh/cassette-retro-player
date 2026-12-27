@@ -88,6 +88,8 @@ public class PruefstandDeck
         auf(() -> { main = new MainWindow(lib, pm); Main.wire(main, lib, pm); main.playerWidget.masterGainWidget.slider.setValue(0); });
         c = Cassette.createFromSides(pm, "Deck Probe", Arrays.asList(new File(dir, "ton.opus"), new File(dir, "ton.flac"), new File(dir, "ton.m4a")), Arrays.asList(new File(dir, "ton.ogg"), new File(dir, "ton.wav")));
         auf(() -> { lib.addCassette(c); lib.setCurrentCassetteIndex(null, 0); });
+        { int k0 = main.playerButtonWidget.getClickCount(); main.playerButtonWidget.setClickEnabled(false); main.playerButtonWidget.playClick(); int k1 = main.playerButtonWidget.getClickCount(); main.playerButtonWidget.setClickEnabled(true); main.playerButtonWidget.playClick();
+          pruefe("Geraeusche: Tastenklick schweigt mit SND aus und klickt mit SND an", k1 == k0 && main.playerButtonWidget.getClickCount() == k0 + 1); }
         pruefe("Geraeusche: Lautstaerke " + MechanicSounds.readVolume() + " Prozent (Vorgabe " + MechanicSounds.DEFAULT_VOLUME + ")", MechanicSounds.readVolume() == MechanicSounds.DEFAULT_VOLUME && MechanicSounds.DEFAULT_VOLUME <= 50);
         MechanicSounds ton = main.mechanicSounds; DeckPanel deck = main.deckPanel;
         pruefe("Kassette eingelegt: Zustand STOP, Geraeusch Einlegen", pm.getStatus() == Status.STOP && ton.getPlayCount(Sound.INSERT) == 1);

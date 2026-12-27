@@ -34,8 +34,11 @@ final public class MechanicSounds
      * How loud the noises are against the music, in percent of what they were rendered at. They are a detail in
      * the background, at full level they soon get on the nerves. -Dcassette.mechanic.volume=<0..100> changes it.
      */
-    static final public int DEFAULT_VOLUME = 35;
+    static final public int DEFAULT_VOLUME = 22;
     static final private double VOLUME = readVolume() / 100.;
+
+    /** The same factor for other noises of the deck (the click of the transport keys). */
+    static public double getVolumeFactor() { return VOLUME; }
 
     static public int readVolume()
     {

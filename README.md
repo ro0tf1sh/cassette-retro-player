@@ -88,7 +88,7 @@ The mouse wheel over the cassette changes the volume.
 | Display | side, number of the track on this side, artist and title |
 | **AUTO REVERSE** OFF / ONCE / LOOP | what happens at the end of a side: stop, play the other side and stop, or turn at every end until you stop it |
 | **TRACK SEARCH** back / forward | winds to the start of this track (pressed again: the one before) or of the next track, and plays |
-| **MECH** SND | the noises of the mechanism on or off: motor while winding, the cassette door, the head |
+| **MECH** SND | the noises of the mechanism on or off: the click of the keys, motor while winding, the cassette door, the head |
 | **LEVEL** AUTO | the same loudness from track to track. Every file is measured once in the background; the tip of the key says how many are still to be measured. Works at once, also in the middle of a track. |
 | **CASE** LIST | opens the case with the track list of both sides, the running track is marked. A click on the case closes it. |
 | FIND | searches artist, title, album and cassette names in all cassettes. Several words narrow the search. `Enter` or a double click winds the tape to the track and plays. |
@@ -149,7 +149,7 @@ Options go on the command line of `run.sh` or, one per line, into a file `run.lo
 | `-Dcassette.record.folder=<folder>` | where recordings are stored (default `~/Cassette recordings`) |
 | `-Dcassette.record.source=<name>` | a PulseAudio/PipeWire source to record from |
 | `-Dcassette.record.maxminutes=<n>` | a recording ends by itself after this time (default 60) |
-| `-Dcassette.mechanic.volume=<0..100>` | how loud the mechanism noises are (default 35) |
+| `-Dcassette.mechanic.volume=<0..100>` | how loud the mechanism noises are (default 22) |
 | `-Dcassette.mediakeys=off` | do not show the player to the desktop |
 | `-Dcassette.language=en` or `de` | language of menus and tips (default: that of the system; English and German exist) |
 | `-Dcassette.ffmpeg=<path>`, `-Dcassette.ffprobe=<path>` | other ffmpeg binaries |

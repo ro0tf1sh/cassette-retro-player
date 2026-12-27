@@ -42,10 +42,13 @@ This fork starts from the last published source of the original
 - A track whose file is missing keeps its place on the tape and is skipped, instead of an error.
 - The LEVEL AUTO key works at once in the running track, not only from the next track on.
 - Messages of the TAPE MACHINE keys are translated.
-- The mechanism noises are much quieter (35 percent of before) and their level can be set.
+- The mechanism noises are much quieter (22 percent of before) and their level can be set. The click of the
+  transport keys is as quiet as they are and is switched off by the SND key too.
 - A running tape needed a whole processor core for painting. The background is rendered once per window
   size, and while the tape runs only the reels, the tape window, the counter and the meters are painted again.
   The front panel is made in memory and copied to the screen instead of being painted straight onto it.
+  The meters are painted 20 times a second and the reels of a playing tape 17 times, which is as much as the
+  eye follows. Winding keeps the full rate.
 - Putting a cassette into the deck sounds like two soft clicks, no longer like a signal.
 
 ## Removed

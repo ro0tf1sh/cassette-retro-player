@@ -111,10 +111,10 @@ public class DeckPanel extends JComponent
     private long lastTick = System.nanoTime();
 
     // What moves all the time (counter, time, needles) is on the left, x 0..532 of the panel. Only this part
-    // is painted again 30 times a second, and only if something in it has moved. The whole panel follows
-    // three times a second and at once after a click. Painting everything every time cost a fifth of a core.
+    // is painted again 20 times a second, and only if something in it has moved. The whole panel follows
+    // every 0.4 seconds and at once after a click. Painting everything every time cost a fifth of a core.
     static final private double FAST_WIDTH = 532;
-    static final private int SLOW_EVERY = 10;
+    static final private int SLOW_EVERY = 8;
     private int slowTicks = 0;
     private boolean partial = false;
     final private double[] paintedNeedle = { -1, -1 };
@@ -176,7 +176,8 @@ public class DeckPanel extends JComponent
             }
         });
 
-        Timer timer = new Timer(33, new ActionListener()
+        // 20 pictures a second: the needles are damped like real ones, more would not be seen
+        Timer timer = new Timer(50, new ActionListener()
         {
             @Override
             public void actionPerformed(ActionEvent e)

@@ -202,6 +202,9 @@ public class AudioPlayer
      */
     /** Fork: factor for every sample, set before playing. */
     public volatile float gain = 1f;
+    /** Fork: the file the factor belongs to (null: never levelled), so a change of the setting reaches a running track. */
+    public volatile java.io.File levelFile = null;
+    private int levelGeneration = Loudness.getGeneration();
 
     protected boolean decodeFrame() throws JavaLayerException
     {       
@@ -230,6 +233,12 @@ public class AudioPlayer
                 if (out!=null)
                 {                   
                     // Fork: the same loudness from track to track
+                    if (this.levelGeneration != Loudness.getGeneration())
+                    {
+                        this.levelGeneration = Loudness.getGeneration();
+                        this.gain = Loudness.getFactor(this.levelFile);
+                    }
+
                     if (this.gain != 1f)
                         Loudness.apply(output.getBuffer(), output.getBufferLength(), this.gain);
 

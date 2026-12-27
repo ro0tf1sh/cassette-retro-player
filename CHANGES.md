@@ -40,6 +40,8 @@ This fork starts from the last published source of the original
 - Tracks could be skipped after a cassette was rebuilt (duplicate end-of-track listeners).
 - The context menu of a cassette did not open on Linux.
 - A track whose file is missing keeps its place on the tape and is skipped, instead of an error.
+- The LEVEL AUTO key works at once in the running track, not only from the next track on.
+- Messages of the TAPE MACHINE keys are translated.
 
 ## Removed
 

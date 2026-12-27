@@ -182,6 +182,26 @@ public class PruefstandTon
         }
         pruefe("Lautheit: Opus spielt mit Angleichung um " + String.format("%.1f", gespielt[0] - gespielt[2]) + " dB leiser (Soll " + String.format("%.1f", -gl) + ")", Math.abs(gespielt[0] - gespielt[2] + gl) < 1);
         pruefe("Lautheit: MP3 spielt mit Angleichung um " + String.format("%.1f", gespielt[1] - gespielt[3]) + " dB leiser", Math.abs(gespielt[1] - gespielt[3] + Loudness.getGainDb(lautMp3)) < 1);
+        // Umschalten mitten im Titel wirkt sofort, nicht erst ab dem naechsten Titel
+        for (File f : new File[] { laut, lautMp3 })
+        {
+            Loudness.setEnabled(false);
+            Cassette k = Cassette.createFromSides(pm, "Umschalten", Arrays.asList(f), Arrays.asList(f));
+            LevelMeter.reset();
+            auf(() -> k.play());
+            Thread.sleep(1200);
+            double ohne = LevelMeter.getLevelDb(0);
+            Loudness.setEnabled(true);
+            Thread.sleep(1200);
+            double mit = LevelMeter.getLevelDb(0);
+            Loudness.setEnabled(false);
+            Thread.sleep(1200);
+            double wiederOhne = LevelMeter.getLevelDb(0);
+            auf(() -> k.stop());
+            String art = f.getName().endsWith(".mp3") ? "MP3" : "Opus";
+            pruefe("Lautheit: " + art + ", AUTO im laufenden Titel eingeschaltet wirkt sofort (" + String.format("%.1f", mit - ohne) + " dB)", Math.abs(mit - ohne - Loudness.getGainDb(f)) < 1);
+            pruefe("Lautheit: " + art + ", AUTO im laufenden Titel ausgeschaltet nimmt es sofort zurueck (" + String.format("%.1f", wiederOhne - ohne) + " dB)", Math.abs(wiederOhne - ohne) < 1);
+        }
         Loudness.setEnabled(true);
 
         System.out.println("Ergebnis: " + ok + " ok, " + fehler + " Fehler");

@@ -215,6 +215,8 @@ public class PruefstandDeck
         for (Map.Entry<String, String> e : Texts.getGerman().entrySet()) if (e.getKey().split("%d", -1).length != e.getValue().split("%d", -1).length || e.getValue().replace("%d", "").contains("%")) platzhalter.add(e.getKey());
         pruefe("Sprache: alle " + deck.getKeyTips().size() + " Tastenhinweise haben eine deutsche Fassung " + unuebersetzt, unuebersetzt.isEmpty());
         pruefe("Sprache: " + Texts.getGerman().size() + " Texte, Platzhalter stimmen ueberein " + platzhalter, platzhalter.isEmpty() && Texts.getGerman().size() > 60);
+        String meldung = Texts.toGerman("band-aus reported a problem (exit code 1). Run it in a terminal to see what.");
+        pruefe("Sprache: Meldung der Bandmaschine deutsch: " + meldung, meldung.equals("band-aus meldet ein Problem (Rückgabewert 1). Im Terminal ausgeführt zeigt es, welches."));
         String satz = Texts.toGerman("Level: every track plays at the same loudness. New tracks are measured once in the background. Still to measure: 12");
         pruefe("Sprache: Saetze einzeln, Zahl bleibt: " + satz, satz.equals("Pegel: jeder Titel spielt gleich laut. Neue Titel werden einmal im Hintergrund gemessen. Noch zu messen: 12"));
         pruefe("Sprache: Pruefstand laeuft englisch, Unbekanntes bleibt wie es ist", !Texts.isGerman() && Texts.t("Move up").equals("Move up") && Texts.toGerman("No such text. At all").equals("No such text. At all"));

@@ -808,7 +808,7 @@ public class DeckPanel extends JComponent
                 String error = tapeMachine.getLastError();
 
                 if (error != null && !java.awt.GraphicsEnvironment.isHeadless())
-                    javax.swing.JOptionPane.showMessageDialog(DeckPanel.this, error, iamd.cassetteplayer.Texts.t("Tape machine"), javax.swing.JOptionPane.WARNING_MESSAGE);
+                    javax.swing.JOptionPane.showMessageDialog(DeckPanel.this, iamd.cassetteplayer.Texts.sentences(error), iamd.cassetteplayer.Texts.t("Tape machine"), javax.swing.JOptionPane.WARNING_MESSAGE);
             }
         });
     }

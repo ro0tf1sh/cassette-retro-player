@@ -41,6 +41,7 @@ public class MP3FilePlayer implements TrackPlayer
     final public String bitrate;
     final public String channels;
 
+    /** Only the blank tape (no file) is kept in memory. A file is read from the disk while it plays. */
     private byte[] mediaContent = null;
     private AudioPlayer player = null;
     private int currentFrame = 0;
@@ -106,6 +107,19 @@ public class MP3FilePlayer implements TrackPlayer
             return;
         }
 
+        // Fork: a file is counted through as it comes from the disk. It used to be read into memory as a
+        // whole and to stay there for as long as the program ran, every track that was ever opened.
+        if (file != null)
+        {
+            AudioPlayer audioPlayer = new AudioPlayer(new java.io.BufferedInputStream(fis, 1 << 18));
+
+            while (audioPlayer.skipFrame()) { /* Skip frames until the end */ }
+
+            this.frameCount = audioPlayer.getCurrentFrame();
+
+            return;
+        }
+
         byte[] buffer = new byte[1024 * 1024];
         
         try (ByteArrayOutputStream baos = new ByteArrayOutputStream())
@@ -127,11 +141,16 @@ public class MP3FilePlayer implements TrackPlayer
             this.frameCount = audioPlayer.getCurrentFrame();
         }
 
-        if (file == null)
-        {
-            blankFrameCount = this.frameCount;
-            blankContent = this.mediaContent;
-        }
+        blankFrameCount = this.frameCount;
+        blankContent = this.mediaContent;
+    }
+
+    private InputStream openStream() throws IOException
+    {
+        if (this.file == null)
+            return new ByteArrayInputStream(this.mediaContent);
+
+        return new java.io.BufferedInputStream(new java.io.FileInputStream(this.file), 1 << 16);
     }
 
     /** The noise of blank tape, shared by all its pieces. Only read from, never changed. */
@@ -145,7 +164,7 @@ public class MP3FilePlayer implements TrackPlayer
         
         if (this.thread == null)
         {
-            InputStream inputStream = new ByteArrayInputStream(this.mediaContent);
+            final InputStream inputStream = this.openStream();
 
             this.player = new AudioPlayer(inputStream);
             // Fork: the blank tape (no file) is never levelled
@@ -184,10 +203,7 @@ public class MP3FilePlayer implements TrackPlayer
                                 }
                                 else
                                 {
-                                    float value = masterGainControl.getMinimum() + 
-                                            (masterGainControl.getMaximum() - masterGainControl.getMinimum()) * masterGainPercentage / 100;
-                                    
-                                    masterGainControl.setValue(value);
+                                    MasterGain.set(masterGainControl, masterGainPercentage);
                                 }
                             }
                         };
@@ -272,6 +288,16 @@ public class MP3FilePlayer implements TrackPlayer
                     {
                         if (playerDataModelListener != null)
                             playerDataModel.removeListener(playerDataModelListener);
+
+                        // on every way out: the file is not left open
+                        try
+                        {
+                            inputStream.close();
+                        }
+                        catch (IOException e)
+                        {
+                            // it was only read from
+                        }
                     }
                 }
             };
@@ -360,11 +386,6 @@ public class MP3FilePlayer implements TrackPlayer
         this.currentFrame = frame;
     }
     
-    public void debug()
-    {
-        System.out.println(this.getCurrentFrame() + "/" + this.getTotalFrameCount() + " " + this.artist + " " + this.album + " " + this.title);
-    }
-
     public double getTrackLength()
     {
         return this.getTotalFrameCount() * this.frameTime;

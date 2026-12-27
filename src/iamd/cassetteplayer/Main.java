@@ -59,10 +59,6 @@ public class Main
 	private static final String VERSION = "0.1.2";
 
 
-    /**
-     * Fork: connects the window, the transport and the deck. Separated from main so a test bench can
-     * drive the whole player without a screen. Returns what handles files dropped on the shelf.
-     */
     /** Fork: a take has ended. Puts the file on the cassette as the last track of the side it was recorded on. */
     static void recordingEnded(MainWindow main, CassetteLibraryDataModel libraryDataModel, CassettePlayerDataModel playerDataModel,
             Cassette cassette, Cassette.Side side, File file, String error)
@@ -119,6 +115,28 @@ public class Main
         }
     }
 
+    /** Fork: while a take runs, every transport key only ends the take. True if one was running. */
+    static private boolean endTake(MainWindow main)
+    {
+        if (!main.recorder.isRecording())
+            return false;
+
+        main.recorder.stop();
+        SwingUtilities.invokeLater(() -> main.playerButtonWidget.popAllButtons());
+
+        return true;
+    }
+
+    /** Back from an editor: to the shelf if no cassette is in the deck, else to the deck. */
+    static private void leaveEditor(MainWindow main, CassettePlayerDataModel playerDataModel)
+    {
+        main.selectPanel(playerDataModel.getStatus() == Status.MENU ? CardPanel.LIBRARY : CardPanel.PLAYER);
+    }
+
+    /**
+     * Fork: connects the window, the transport and the deck. Separated from main so a test bench can
+     * drive the whole player without a screen. Returns what handles files dropped on the shelf.
+     */
     static public FileDrop.Listener wire(final MainWindow main, final CassetteLibraryDataModel libraryDataModel, final CassettePlayerDataModel playerDataModel)
     {
         final MechanicSounds sounds = main.mechanicSounds;
@@ -523,13 +541,8 @@ public class Main
             @Override
             public void onButtonClicked(Status status)
             {
-                // Fork: while a take runs, every transport key only ends the take
-                if (main.recorder.isRecording())
-                {
-                    main.recorder.stop();
-                    SwingUtilities.invokeLater(() -> main.playerButtonWidget.popAllButtons());
+                if (endTake(main))
                     return;
-                }
 
                 // Fork: any transport key ends a running track search, play starts a new auto reverse cycle
                 searchTarget[0] = -1;
@@ -577,13 +590,8 @@ public class Main
             @Override
             public void onPauseClicked()
             {
-                // Fork: while a take runs, every transport key only ends the take
-                if (main.recorder.isRecording())
-                {
-                    main.recorder.stop();
-                    SwingUtilities.invokeLater(() -> main.playerButtonWidget.popAllButtons());
+                if (endTake(main))
                     return;
-                }
 
                 try
                 {
@@ -657,13 +665,8 @@ public class Main
             @Override
             public void onReverseClicked()
             {
-                // Fork: while a take runs, every transport key only ends the take
-                if (main.recorder.isRecording())
-                {
-                    main.recorder.stop();
-                    SwingUtilities.invokeLater(() -> main.playerButtonWidget.popAllButtons());
+                if (endTake(main))
                     return;
-                }
 
                 try
                 {
@@ -863,10 +866,7 @@ public class Main
             @Override
             public void onLeave()
             {
-            	if (playerDataModel.getStatus() == Status.MENU)
-            		main.selectPanel(CardPanel.LIBRARY);
-            	else
-            		main.selectPanel(CardPanel.PLAYER);
+                leaveEditor(main, playerDataModel);
             }
         });
 
@@ -875,10 +875,7 @@ public class Main
             @Override
             public void onLeave()
             {
-            	if (playerDataModel.getStatus() == Status.MENU)
-            		main.selectPanel(CardPanel.LIBRARY);
-            	else
-            		main.selectPanel(CardPanel.PLAYER);
+                leaveEditor(main, playerDataModel);
             }
         });
         

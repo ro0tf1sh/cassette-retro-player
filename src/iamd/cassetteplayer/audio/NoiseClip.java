@@ -92,9 +92,7 @@ final public class NoiseClip
 
             if (gainPercentage >= 0 && this.clip.isControlSupported(FloatControl.Type.MASTER_GAIN))
             {
-                FloatControl gain = (FloatControl) this.clip.getControl(FloatControl.Type.MASTER_GAIN);
-
-                gain.setValue(gain.getMinimum() + (gain.getMaximum() - gain.getMinimum()) * Math.min(100, gainPercentage) / 100);
+                MasterGain.set((FloatControl) this.clip.getControl(FloatControl.Type.MASTER_GAIN), gainPercentage);
             }
 
             if (loop)

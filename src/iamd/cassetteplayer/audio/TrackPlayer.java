@@ -38,5 +38,4 @@ public interface TrackPlayer
     public void setTotalFrameCount(int frameCount);
     public double getTrackLength();
 
-    public void debug();
 }

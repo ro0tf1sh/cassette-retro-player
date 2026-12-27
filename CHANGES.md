@@ -60,6 +60,14 @@ This fork starts from the last published source of the original
   again only when they show something else, the winding timer stops at the end of the tape, the state for the
   media keys is only put together when a desktop listens, and a key of the deck no longer walks through every
   file of the library.
+- An MP3 file is read from the disk while it plays. Every MP3 that was opened once used to stay in memory as
+  a whole for as long as the program ran.
+- The next track is opened in the background while the current one plays. Opening it (tags, length, for
+  everything but MP3 a call of ffprobe) used to happen in the moment of the change, in the thread of the
+  window.
+- The shelf is painted again when the mouse is over another cassette, not at every movement of the mouse.
+- Blocks that existed several times are one helper each (volume on a line, ending a take, leaving an editor);
+  the unused debug output of the tracks is removed.
 - A library file that cannot be read is no longer taken for an empty library and overwritten: the player says
   so and keeps the file as a copy before it stores anything.
 - A failure inside a playing track is reported and stops the deck; it used to leave the deck standing in PLAY.

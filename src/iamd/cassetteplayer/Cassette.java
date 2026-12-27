@@ -183,11 +183,6 @@ public class Cassette
         return this.getCurrentCassetteSide().rwnd();
     }
 
-    public void debug()
-    {
-        this.getCurrentCassetteSide().debug();
-    }
-
     public boolean play() throws IOException, JavaLayerException
     {
         return this.getCurrentCassetteSide().play();

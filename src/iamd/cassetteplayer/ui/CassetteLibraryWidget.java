@@ -40,6 +40,8 @@ public class CassetteLibraryWidget extends GraphicsPanel
     CassetteLibraryDataModel dataModel;
     protected Point currentMouseLocation;
     private int hoverCassette, forceHoverCassette;
+    /** Where each cassette was painted last, by its number in the shelf. */
+    final private java.util.Map<Integer, Shape> paintedOutlines = new java.util.HashMap<Integer, Shape>();
 
     // Fork: the shelf no longer shrinks every cassette to fit the window. It shows a fixed number of
     // columns (Ctrl + mouse wheel changes it) and scrolls vertically with the mouse wheel.
@@ -92,7 +94,20 @@ public class CassetteLibraryWidget extends GraphicsPanel
             public void mouseMoved(MouseEvent e)
             {
                 currentMouseLocation = e.getPoint();
-                
+
+                // Fork: the shelf is painted again only when the mouse is over another cassette than before.
+                // It used to be painted completely at every movement of the mouse.
+                int over = -1;
+
+                for (java.util.Map.Entry<Integer, Shape> outline : paintedOutlines.entrySet())
+                {
+                    if (outline.getValue().contains(currentMouseLocation))
+                        over = outline.getKey();
+                }
+
+                if (forceHoverCassette == -1 && over == hoverCassette)
+                    return;
+
                 forceHoverCassette = -1;
                 
                 repaint();
@@ -225,6 +240,7 @@ public class CassetteLibraryWidget extends GraphicsPanel
         RetroPainter.paintBackground(g2, size);
         
         this.hoverCassette = -1;
+        this.paintedOutlines.clear();
         
         Shape currentCassetteOutline = null;
         
@@ -260,6 +276,8 @@ public class CassetteLibraryWidget extends GraphicsPanel
                     if (i < cassettes.length)
                     {
                         Shape outline = cassettes[i].paint(g2, size, tx2, cassettes[i].getCurrentSide(), 0);
+
+                        this.paintedOutlines.put(i, outline);
                         
                         if (this.forceHoverCassette == i ||
                         	(this.forceHoverCassette != i && this.currentMouseLocation != null && outline.contains(this.currentMouseLocation)))

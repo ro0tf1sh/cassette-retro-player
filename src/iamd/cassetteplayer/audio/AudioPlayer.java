@@ -195,17 +195,17 @@ public class AudioPlayer
         return position;
     }       
     
-    /**
-     * Decodes a single frame.
-     * 
-     * @return true if there are no more frames to decode, false otherwise.
-     */
     /** Fork: factor for every sample, set before playing. */
     public volatile float gain = 1f;
     /** Fork: the file the factor belongs to (null: never levelled), so a change of the setting reaches a running track. */
     public volatile java.io.File levelFile = null;
     private int levelGeneration = Loudness.getGeneration();
 
+    /**
+     * Decodes a single frame.
+     * 
+     * @return true if there are no more frames to decode, false otherwise.
+     */
     protected boolean decodeFrame() throws JavaLayerException
     {       
         try
@@ -254,23 +254,6 @@ public class AudioPlayer
         {
             throw new JavaLayerException("Exception decoding audio frame", ex);
         }
-/*
-        catch (IOException ex)
-        {
-            System.out.println("exception decoding audio frame: "+ex);
-            return false;   
-        }
-        catch (BitstreamException bitex)
-        {
-            System.out.println("exception decoding audio frame: "+bitex);
-            return false;   
-        }
-        catch (DecoderException decex)
-        {
-            System.out.println("exception decoding audio frame: "+decex);
-            return false;               
-        }
-*/      
         return true;
     }
     

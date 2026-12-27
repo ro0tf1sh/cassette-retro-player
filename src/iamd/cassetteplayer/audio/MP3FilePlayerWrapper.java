@@ -143,8 +143,42 @@ public class MP3FilePlayerWrapper
 	final public File file;
 	final private double frameTime;
 	
-	private TrackPlayer actualMp3FilePlayer;
-	private MP3CachedData cachedData;
+	// Fork: both can be set by the thread that prepares the next track (see prepare)
+	private volatile TrackPlayer actualMp3FilePlayer;
+	private volatile MP3CachedData cachedData;
+
+	static final private java.util.concurrent.ExecutorService PREPARER = java.util.concurrent.Executors.newSingleThreadExecutor(runnable ->
+	{
+		Thread thread = new Thread(runnable, "next track");
+
+		thread.setDaemon(true);
+
+		return thread;
+	});
+
+	/**
+	 * Fork: opens the file of this track in the background, if that was not done yet. Opening reads the tags
+	 * and the length (for everything but MP3 with ffprobe, a program of its own) and used to happen in the
+	 * moment the track before it ended, in the thread of the window: the window stood still for that long
+	 * and the music had a gap. Returns at once. Whoever needs the track before it is ready waits for it.
+	 */
+	public void prepare()
+	{
+		if (this.actualMp3FilePlayer != null || this.file == null)
+			return;
+
+		PREPARER.execute(() ->
+		{
+			try
+			{
+				this.getActualMP3FilePlayer();
+			}
+			catch (RuntimeException e)
+			{
+				System.err.println("Cannot prepare " + this.file + ": " + e);
+			}
+		});
+	}
 
     public MP3FilePlayerWrapper(CassettePlayerDataModel playerDataModel, File file, InputStream is, double frameTime) throws IOException, JavaLayerException, CannotReadException, TagException, ReadOnlyFileException, InvalidAudioFrameException
     {
@@ -173,7 +207,7 @@ public class MP3FilePlayerWrapper
 		this.cachedData = cachedData;
 	}
 
-	private TrackPlayer getActualMP3FilePlayer()
+	private synchronized TrackPlayer getActualMP3FilePlayer()
 	{
 		if (this.actualMp3FilePlayer != null)
 			return this.actualMp3FilePlayer;
@@ -342,7 +376,7 @@ public class MP3FilePlayerWrapper
 		return this.getActualMP3FilePlayer().getCurrentFrame();
 	}
 
-	public void setCurrentFrame(int frame) throws IOException, InterruptedException
+	public synchronized void setCurrentFrame(int frame) throws IOException, InterruptedException
 	{
 		this.getCachedData().setCurrentFrame(frame);
 		
@@ -350,7 +384,7 @@ public class MP3FilePlayerWrapper
 			this.actualMp3FilePlayer.setCurrentFrame(frame);
 	}
 
-	private void setTotalFrameCount(int maxTotalFrame)
+	private synchronized void setTotalFrameCount(int maxTotalFrame)
 	{
 		this.getCachedData().setTotalFrameCount(maxTotalFrame);
 		
@@ -383,11 +417,6 @@ public class MP3FilePlayerWrapper
 	public String getTrackLengthAsString()
 	{
 		return MP3FilePlayer.getTrackLengthAsString(this.getTrackLength());
-	}
-
-	public void debug()
-	{
-		this.getActualMP3FilePlayer().debug();
 	}
 
 	/** Fork: the file is gone or cannot be read. */

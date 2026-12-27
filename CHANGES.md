@@ -20,6 +20,8 @@ This fork starts from the last published source of the original
 - A scrolling shelf with cassettes of a fixed, readable size.
 - Test benches (`test/`), build and start scripts.
 - Packages for Debian and Fedora (`packaging/`), and a version number of its own: this is 0.66 of the fork.
+- A script that builds a folder for Windows with the player, a Java runtime and a starter exe
+  (`packaging/build-windows.sh`).
 
 ## Changed
 

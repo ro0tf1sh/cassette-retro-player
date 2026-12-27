@@ -243,6 +243,12 @@ public class Cassette
     }
 
     /** Fork: the part of the last picture that changes while the tape runs, see CassettePainter. */
+    /** Fork: the two parts of it where the reels turn, see CassettePainter. */
+    public java.awt.Rectangle[] getMovingParts()
+    {
+        return this.cassettePainter.getMovingParts();
+    }
+
     public java.awt.Rectangle getMovingBounds()
     {
         return this.cassettePainter.getMovingBounds();

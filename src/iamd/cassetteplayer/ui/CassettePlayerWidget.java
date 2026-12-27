@@ -260,12 +260,16 @@ public class CassettePlayerWidget extends GraphicsPanel
             {
                 // Playing, the reels turn slowly: every second step is enough (17 pictures a second).
                 // Winding they are painted at every step.
-                java.awt.Rectangle moving = currentCassette.getMovingBounds();
+                // The two reels, each for itself and at once: asked for with repaint(), the two parts would be
+                // put together to one that also holds the window between them.
+                java.awt.Rectangle[] moving = currentCassette.getMovingParts();
 
                 if (moving == null)
                     repaint();
                 else
-                    repaint(moving);
+                    for (java.awt.Rectangle part : moving)
+                        if (!part.isEmpty())
+                            paintImmediately(part);
             }
         }
     }

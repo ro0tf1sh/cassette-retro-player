@@ -28,6 +28,11 @@ This fork starts from the last published source of the original
   same only for MP3 at one sample rate).
 - The background is anthracite instead of turquoise; the tape and the window of the cassette were redrawn
   so the amount of tape is visible on it.
+- The cassette and the front panel are drawn with light and depth: a case with grain, bevelled edges and
+  a shadow, a tinted field that shows both windings and the reel discs, hubs with the spindle of the drive
+  in them, cross-head screws, a label that lies recessed. The panel is brushed metal with glass in front of
+  the meters, a glowing display and keys that sit in the plate. All of it is made once and then copied;
+  a running tape paints the two reels and the needles only.
 - The Windows look and feel is only asked for on Windows.
 - "Open file location" opens the file manager of the system.
 - No debug output on the terminal.

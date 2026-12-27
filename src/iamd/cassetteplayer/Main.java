@@ -11,8 +11,6 @@ import java.awt.event.WindowEvent;
 import java.io.File;
 import java.io.IOException;
 import java.util.ArrayList;
-import java.util.Arrays;
-import java.util.Collection;
 
 import javax.swing.JFrame;
 import javax.swing.JMenuItem;
@@ -127,7 +125,7 @@ public class Main
 
         // Fork: noises of the mechanism, track search and auto reverse
         sounds.setEnabled(main.deckSettings.isSounds());
-                main.playerButtonWidget.setClickEnabled(main.deckSettings.isSounds());
+        main.playerButtonWidget.setClickEnabled(main.deckSettings.isSounds());
         Loudness.setEnabled(main.deckSettings.isLevelling());
         main.recorder.setMicrophone(main.deckSettings.isMicrophone());
 
@@ -466,6 +464,9 @@ public class Main
                     }
                 }
 
+                // the motor stands still: winding ended here, and its timer went on ticking until the next key
+                rewinder.stop();
+
                 sounds.play(MechanicSounds.Sound.AUTO_STOP);
 
                 main.playerButtonWidget.playClick();
@@ -754,12 +755,20 @@ public class Main
             @Override
             public void onSettingsChanged()
             {
+                boolean levelled = Loudness.isEnabled();
+
                 sounds.setEnabled(main.deckSettings.isSounds());
                 main.playerButtonWidget.setClickEnabled(main.deckSettings.isSounds());
                 Loudness.setEnabled(main.deckSettings.isLevelling());
                 main.recorder.setMicrophone(main.deckSettings.isMicrophone());
-                measureLoudness(libraryDataModel, libraryDataModel.getCurrentCassette());
-                measureLoudness(libraryDataModel, null);
+
+                // only when levelling was just switched on: this walks through every file of the library,
+                // and it used to do so at every key of the deck
+                if (Loudness.isEnabled() && !levelled)
+                {
+                    measureLoudness(libraryDataModel, libraryDataModel.getCurrentCassette());
+                    measureLoudness(libraryDataModel, null);
+                }
             }
 
             @Override
@@ -839,7 +848,12 @@ public class Main
         // Fork: media keys and media applet of the desktop
         main.mediaKeys = new MediaKeys(word -> onMediaKey(main, libraryDataModel, playerDataModel, word));
 
-        Timer mediaTimer = new Timer(400, e -> main.mediaKeys.update(getMediaState(main, libraryDataModel, playerDataModel)));
+        Timer mediaTimer = new Timer(400, e ->
+        {
+            // without a desktop that listens there is nothing to put together
+            if (main.mediaKeys.isActive())
+                main.mediaKeys.update(getMediaState(main, libraryDataModel, playerDataModel));
+        });
 
         mediaTimer.setRepeats(true);
         mediaTimer.start();

@@ -278,10 +278,12 @@ public class FfmpegFilePlayer implements TrackPlayer
                         reachedEnd = !closed;
                     }
                 }
-                catch (IOException e)
+                catch (IOException | RuntimeException e)
                 {
+                    // also what nobody expected: it is reported like a failed read. Uncaught, it ended this
+                    // thread without a word and left the deck standing in PLAY with its line open.
                     if (!closed)
-                        failure = e;
+                        failure = e instanceof IOException ? (IOException) e : new IOException(e);
                 }
                 finally
                 {

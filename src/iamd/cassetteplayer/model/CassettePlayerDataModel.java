@@ -1,6 +1,7 @@
 package iamd.cassetteplayer.model;
 
-import java.util.ArrayList;
+import java.util.List;
+import java.util.concurrent.CopyOnWriteArrayList;
 
 public class CassettePlayerDataModel
 {
@@ -9,7 +10,9 @@ public class CassettePlayerDataModel
         public void onMasterGainChanged(int masterGainPercentage);
     }
     
-    final private ArrayList<Listener> listeners = new ArrayList<Listener>();
+    // Fork: the playing threads add and remove their listener for the volume while the window may be going
+    // through the list, and they read status and volume. A plain list and plain fields were not safe for that.
+    final private List<Listener> listeners = new CopyOnWriteArrayList<Listener>();
 
     public void addListener(Listener listener)
     {
@@ -30,9 +33,9 @@ public class CassettePlayerDataModel
         FFWD;
     }
     
-    private Status status;
+    private volatile Status status;
     
-    private int masterGainPercentage;
+    private volatile int masterGainPercentage;
 
     public Status getStatus()
     {

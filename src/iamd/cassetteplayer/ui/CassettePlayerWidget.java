@@ -44,7 +44,8 @@ public class CassettePlayerWidget extends GraphicsPanel
         this.listeners.add(listener);
     }
 
-    private int rotation;
+    /** Steps the reels have turned. Winding is 2.5 steps at a time, which a whole number cut to 2 and 3. */
+    private double rotation;
     private java.util.function.BooleanSupplier recording = null;
 
     /** Fork: tells whether a take is being recorded, the reels turn then. */
@@ -193,6 +194,7 @@ public class CassettePlayerWidget extends GraphicsPanel
     }
     
     private int idleTicks = 0;
+    private long shownAtWholePicture = Long.MIN_VALUE;
 
     protected void tick()
     {
@@ -242,9 +244,16 @@ public class CassettePlayerWidget extends GraphicsPanel
             // Fork: the whole picture about twice a second, which is enough for everything that changes
             // slowly. In between only the reels and the tape window, and only while they move and can be
             // seen. Painting everything 33 times a second kept one processor core busy.
-            if (++ this.idleTicks >= 14)
+            // While nothing moves and nothing has changed since the last whole picture, a whole picture
+            // every two seconds is enough.
+            long shown = 31L * System.identityHashCode(currentCassette) + currentFrame + (currentCassette.getCurrentSide().ordinal() << 28)
+                    + (this.caseShown ? 1L << 40 : 0) + (this.masterGainWidget.isVisible() ? 1L << 41 : 0) + ((long) this.cassettePlayerDataModel.getMasterGain() << 44);
+            boolean still = factor == 0 && shown == this.shownAtWholePicture;
+
+            if (++ this.idleTicks >= (still ? 66 : 14))
             {
                 this.idleTicks = 0;
+                this.shownAtWholePicture = shown;
                 repaint();
             }
             else if (factor != 0 && !this.caseShown && (Math.abs(factor) > 1 || this.idleTicks % 2 == 0))
@@ -288,8 +297,6 @@ public class CassettePlayerWidget extends GraphicsPanel
 
         try
         {
-            // always a rectangle, also for the whole picture: the edges of the tape window come out the
-            // same in both cases, so nothing flickers between a part and a whole picture
             g2.setClip(part != null ? part : new java.awt.Rectangle(0, 0, width, height));
 
             g2.setRenderingHint(java.awt.RenderingHints.KEY_ANTIALIASING, java.awt.RenderingHints.VALUE_ANTIALIAS_ON);
@@ -300,17 +307,6 @@ public class CassettePlayerWidget extends GraphicsPanel
             g2.setRenderingHint(java.awt.RenderingHints.KEY_RENDERING, java.awt.RenderingHints.VALUE_RENDER_QUALITY);
 
             this.paint(g2, this.getTransform(), this.getSize());
-
-            // After a whole picture the moving part is painted once more as a part. Its edges are smoothed
-            // a trace differently in the two cases, and so they always come from the same one: no shimmer.
-            Cassette cassette = this.libraryDataModel.getCurrentCassette();
-            java.awt.Rectangle moving = part == null && cassette != null && !this.caseShown ? cassette.getMovingBounds() : null;
-
-            if (moving != null)
-            {
-                g2.setClip(moving);
-                this.paint(g2, this.getTransform(), this.getSize());
-            }
         }
         finally
         {
@@ -331,7 +327,7 @@ public class CassettePlayerWidget extends GraphicsPanel
         if (currentCassette == null)
             return;
 
-        currentCassette.paint(g2, getSize(), tx2, currentCassette.getCurrentSide(), this.rotation);
+        currentCassette.paint(g2, getSize(), tx2, currentCassette.getCurrentSide(), (int) Math.floor(this.rotation));
 
         if (this.caseShown)
             CassetteCasePainter.paint(g2, size, currentCassette);

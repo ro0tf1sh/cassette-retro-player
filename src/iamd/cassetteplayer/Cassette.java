@@ -205,7 +205,10 @@ public class Cassette
 
     public double getProgress()
     {
-        return 1. * this.getCurrentFrame() / this.getTotalFrameCount();
+        int total = this.getTotalFrameCount();
+
+        // a cassette without anything on it: 0, not 0/0 (which the library file cannot store)
+        return total > 0 ? 1. * this.getCurrentFrame() / total : 0;
     }
 
     public void setProgress(double progress) throws IOException, InterruptedException

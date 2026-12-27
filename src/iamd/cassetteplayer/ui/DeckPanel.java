@@ -69,7 +69,7 @@ public class DeckPanel extends JComponent
 
     /** Level that puts the needle on 0 VU, in dB below full scale. Loud modern masters sit around here. */
     static final private double ZERO_VU_DB = -11;
-    /** A VU meter needs about 300 ms to reach its reading. */
+    /** Time constant of the needle. A VU meter needs about 300 ms to reach its reading, four of these. */
     static final private double NEEDLE_SECONDS = 0.075;
 
     static final private Color PANEL_TOP = new Color(0x2e3035), PANEL_BOTTOM = new Color(0x1c1d20);
@@ -114,9 +114,9 @@ public class DeckPanel extends JComponent
     // is painted again 20 times a second, and only if something in it has moved. The whole panel follows
     // every 0.4 seconds and at once after a click. Painting everything every time cost a fifth of a core.
     static final private double FAST_WIDTH = 532;
-    static final private int SLOW_EVERY = 8;
+    /** Every so many ticks (0.1 seconds) the still part is looked at, and at the latest after SLOW_LIMIT ticks made again. */
+    static final private int SLOW_EVERY = 2, SLOW_LIMIT = 40;
     private int slowTicks = 0;
-    private boolean partial = false;
     final private double[] paintedNeedle = { -1, -1 };
     final private boolean[] paintedPeak = new boolean[2];
     private double paintedCounter = Double.NaN;
@@ -252,13 +252,63 @@ public class DeckPanel extends JComponent
         if (this.getHeight() != this.getPreferredSize().height)
             this.revalidate();
 
-        if (++ this.slowTicks >= SLOW_EVERY)
+        // The whole panel when something of its still part changed, looked at every 0.1 seconds, and every
+        // two seconds in any case. It used to be made again 2.5 times a second whether or not anything changed.
+        if (++ this.slowTicks % SLOW_EVERY == 0)
         {
-            this.slowTicks = 0;
-            this.repaint();
+            String shown = this.getStillState();
+
+            if (!shown.equals(this.shownStillState) || this.slowTicks >= SLOW_LIMIT)
+            {
+                this.slowTicks = 0;
+                this.shownStillState = shown;
+                this.repaint();
+
+                return;
+            }
         }
-        else if (this.hasMoved())
+
+        if (this.hasMoved())
             this.repaint(this.getFastRegion());
+    }
+
+    private String shownStillState = null;
+
+    /** What the still part of the panel shows and what changes without a key being pressed. */
+    private String getStillState()
+    {
+        StringBuilder state = new StringBuilder();
+        Cassette cassette = this.libraryDataModel.getCurrentCassette();
+
+        state.append(this.playerDataModel.getStatus()).append('|').append(this.getWidth()).append('|');
+
+        if (cassette != null)
+        {
+            CassetteSide side = cassette.getCurrentCassetteSide();
+
+            state.append(System.identityHashCode(cassette)).append(side.getSide()).append(side.getCurrentTrackIndex()).append('/').append(side.getAudioPlayers().size());
+        }
+
+        boolean recording = this.isRecording();
+
+        state.append('|').append(recording);
+
+        if (this.recorder != null)
+        {
+            state.append(this.recorder.isAvailable());
+
+            if (recording)
+                state.append((int) this.recorder.getSeconds()).append(this.recorder.isStopping()).append(System.nanoTime() / 400_000_000L % 2);
+        }
+
+        TapeMachine.State machine = this.tapeMachine.getState();
+
+        state.append('|').append(machine).append(this.tapeMachine.getLastError()).append(this.tapeMachine.hasSettings());
+
+        if (machine == TapeMachine.State.BUSY)
+            state.append(System.nanoTime() / 300_000_000L % 2);
+
+        return state.toString();
     }
 
     /** Moves the needles on by this time. Separate from the timer so a test can call it. */
@@ -357,12 +407,25 @@ public class DeckPanel extends JComponent
 
     // ---------------------------------------------------------------- painting
 
-    private java.awt.image.BufferedImage frame = null;
+    /** The panel without what moves, and the picture that goes to the screen. */
+    private java.awt.image.BufferedImage still = null, frame = null;
+
+    static private void setQuality(Graphics2D g2)
+    {
+        g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+        g2.setRenderingHint(RenderingHints.KEY_TEXT_ANTIALIASING, RenderingHints.VALUE_TEXT_ANTIALIAS_ON);
+        g2.setRenderingHint(RenderingHints.KEY_STROKE_CONTROL, RenderingHints.VALUE_STROKE_PURE);
+        g2.setRenderingHint(RenderingHints.KEY_FRACTIONALMETRICS, RenderingHints.VALUE_FRACTIONALMETRICS_ON);
+    }
 
     /**
-     * The panel is made in a picture in memory and then copied to the screen. Painted straight to the screen,
-     * every smoothed shape (the faces of the meters above all) went to the display server as a mask of its
-     * own, 30 times a second: measured, that was most of the processor time of a running tape.
+     * The panel is made in pictures in memory and then copied to the screen. Painted straight to the screen,
+     * every smoothed shape went to the display server as a mask of its own.
+     *
+     * There are two layers. Everything that stands still (the plate, the faces of the meters with their
+     * scales, the keys, the display) is one picture, made again only when the whole panel is asked for (a key was pressed, or tick() saw that it shows something else). What
+     * moves (the needles, the peak lamps, the wheels of the counter, the time) is painted on a copy of it. A
+     * running tape asks for the moving part alone, 20 times a second, and that is then a copy and a few lines.
      */
     @Override
     protected void paintComponent(Graphics g)
@@ -372,7 +435,7 @@ public class DeckPanel extends JComponent
         if (width <= 0 || height <= 0)
             return;
 
-        // as sharp as the screen: on a display with scaling the picture has that many more pixels
+        // as sharp as the screen: on a display with scaling the pictures have that many more pixels
         java.awt.GraphicsConfiguration configuration = ((Graphics2D) g).getDeviceConfiguration();
         double pixels = configuration == null ? 1 : Math.max(1, configuration.getDefaultTransform().getScaleX());
         int frameWidth = (int) Math.ceil(width * pixels), frameHeight = (int) Math.ceil(height * pixels);
@@ -380,9 +443,16 @@ public class DeckPanel extends JComponent
 
         if (this.frame == null || this.frame.getWidth() != frameWidth || this.frame.getHeight() != frameHeight)
         {
+            this.still = new java.awt.image.BufferedImage(frameWidth, frameHeight, java.awt.image.BufferedImage.TYPE_INT_RGB);
             this.frame = new java.awt.image.BufferedImage(frameWidth, frameHeight, java.awt.image.BufferedImage.TYPE_INT_RGB);
             asked = null;
         }
+
+        // Only the moving part was asked for: the still layer and the places of the keys stay as they are
+        boolean movingOnly = asked != null && asked.width < width && this.getFastRegion().contains(asked);
+
+        if (!movingOnly)
+            this.paintStill(width, height, pixels);
 
         Graphics2D g2 = this.frame.createGraphics();
 
@@ -390,39 +460,15 @@ public class DeckPanel extends JComponent
         {
             g2.scale(pixels, pixels);
             g2.setClip(asked != null ? asked : new java.awt.Rectangle(0, 0, width, height));
-            g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
-            g2.setRenderingHint(RenderingHints.KEY_TEXT_ANTIALIASING, RenderingHints.VALUE_TEXT_ANTIALIAS_ON);
-            g2.setRenderingHint(RenderingHints.KEY_STROKE_CONTROL, RenderingHints.VALUE_STROKE_PURE);
-            g2.setRenderingHint(RenderingHints.KEY_FRACTIONALMETRICS, RenderingHints.VALUE_FRACTIONALMETRICS_ON);
+            g2.drawImage(this.still, 0, 0, width, height, null);
 
-            g2.setPaint(new GradientPaint(0, 0, PANEL_TOP, 0, getHeight(), PANEL_BOTTOM));
-            g2.fillRect(0, 0, getWidth(), getHeight());
-            g2.setColor(new Color(255, 255, 255, 28));
-            g2.drawLine(0, 0, getWidth(), 0);
-            g2.setColor(new Color(0, 0, 0, 120));
-            g2.drawLine(0, getHeight() - 1, getWidth(), getHeight() - 1);
-
-            this.scale = getScaleFor(getWidth());
-            this.offsetX = Math.max(0, (getWidth() - REF_WIDTH * this.scale) / 2);
-
+            setQuality(g2);
             g2.translate(this.offsetX, 0);
             g2.scale(this.scale, this.scale);
 
-            // Only the moving part was asked for: the keys and their places stay as they are
-            this.partial = asked != null && asked.width < this.getWidth() && this.getFastRegion().contains(asked);
-
-            if (!this.partial)
-                this.hits.clear();
-
-            paintCounter(g2, 16, 8);
-            paintMeter(g2, 192, 8, 0, "L");
-            paintMeter(g2, 362, 8, 1, "R");
-
-            if (!this.partial)
-            {
-                paintDisplay(g2, 540, 8, 404, 30);
-                paintSwitches(g2, 540, 44, 404);
-            }
+            paintCounterMoving(g2, 16, 8);
+            paintMeterMoving(g2, 192, 8, 0);
+            paintMeterMoving(g2, 362, 8, 1);
 
             long now = System.nanoTime();
 
@@ -440,6 +486,43 @@ public class DeckPanel extends JComponent
         }
 
         g.drawImage(this.frame, 0, 0, width, height, null);
+    }
+
+    /** Everything that stands still, and with it the places of the keys. */
+    private void paintStill(int width, int height, double pixels)
+    {
+        Graphics2D g2 = this.still.createGraphics();
+
+        try
+        {
+            g2.scale(pixels, pixels);
+            setQuality(g2);
+
+            g2.setPaint(new GradientPaint(0, 0, PANEL_TOP, 0, height, PANEL_BOTTOM));
+            g2.fillRect(0, 0, width, height);
+            g2.setColor(new Color(255, 255, 255, 28));
+            g2.drawLine(0, 0, width, 0);
+            g2.setColor(new Color(0, 0, 0, 120));
+            g2.drawLine(0, height - 1, width, height - 1);
+
+            this.scale = getScaleFor(width);
+            this.offsetX = Math.max(0, (width - REF_WIDTH * this.scale) / 2);
+
+            g2.translate(this.offsetX, 0);
+            g2.scale(this.scale, this.scale);
+
+            this.hits.clear();
+
+            paintCounter(g2, 16, 8);
+            paintMeter(g2, 192, 8, "L");
+            paintMeter(g2, 362, 8, "R");
+            paintDisplay(g2, 540, 8, 404, 30);
+            paintSwitches(g2, 540, 44, 404);
+        }
+        finally
+        {
+            g2.dispose();
+        }
     }
 
     static private Font font(int size, boolean bold)
@@ -467,14 +550,7 @@ public class DeckPanel extends JComponent
     {
         label(g2, "COUNTER", x, y + 9);
 
-        double value = getCounter();
-        int whole = (int) Math.floor(value);
-        double roll = value - whole;
-        int[] digits = { whole / 100 % 10, whole / 10 % 10, whole % 10 };
-        // A wheel turns only while the wheel to its right passes from 9 to 0
-        double[] rolls = { digits[1] == 9 && digits[2] == 9 ? roll : 0, digits[2] == 9 ? roll : 0, roll };
-
-        double wheelWidth = 26, wheelHeight = 38, top = y + 16;
+        double wheelWidth = WHEEL_WIDTH, wheelHeight = WHEEL_HEIGHT, top = y + 16;
 
         inset(g2, new RoundRectangle2D.Double(x - 3, top - 3, 3 * wheelWidth + 10, wheelHeight + 6, 6, 6), KEY_DARK);
 
@@ -488,19 +564,6 @@ public class DeckPanel extends JComponent
             g2.clip(wheel);
             g2.setPaint(new GradientPaint(0, (float) top, new Color(0x8f8a78), 0, (float) (top + wheelHeight / 2), new Color(0xf7f2e2), true));
             g2.fill(wheel);
-
-            g2.setFont(font(28, true));
-            g2.setColor(i == 2 ? new Color(0xb32025) : new Color(0x1a1a1a));
-
-            FontMetrics metrics = g2.getFontMetrics();
-
-            for (int step = 0; step < 2; step ++)
-            {
-                String digit = String.valueOf((digits[i] + step) % 10);
-                double baseline = top + wheelHeight / 2 + metrics.getAscent() * 0.36 + (step - rolls[i]) * wheelHeight;
-
-                g2.drawString(digit, (float) (wheel.getCenterX() - metrics.stringWidth(digit) / 2.), (float) baseline);
-            }
         }
 
         g2.setClip(oldClip);
@@ -515,7 +578,7 @@ public class DeckPanel extends JComponent
         g2.draw(key);
         label(g2, "RESET", x + 3 * wheelWidth + 14, top + 46);
 
-        if (!this.partial) this.hits.add(new Hit(key, "Counter reset: sets the counter to 000 at this place of the tape", new Runnable()
+        this.hits.add(new Hit(key, "Counter reset: sets the counter to 000 at this place of the tape", new Runnable()
         {
             @Override
             public void run()
@@ -534,19 +597,63 @@ public class DeckPanel extends JComponent
             }
         });
 
+        label(g2, "TIME", x, y + 98);
+        label(g2, "REMAINING", x + 66, y + 98);
+    }
+
+    static final private double WHEEL_WIDTH = 26, WHEEL_HEIGHT = 38;
+    static final private Color WHEEL_DIGIT = new Color(0x1a1a1a), WHEEL_LAST_DIGIT = new Color(0xb32025);
+    static final private Font WHEEL_FONT = font(28, true), TIME_FONT = new Font(Font.MONOSPACED, Font.BOLD, 15);
+
+    /** What moves at the counter: the digits on the wheels and the time. */
+    private void paintCounterMoving(Graphics2D g2, double x, double y)
+    {
+        double value = getCounter();
+        int whole = (int) Math.floor(value);
+        double roll = value - whole;
+        int[] digits = { whole / 100 % 10, whole / 10 % 10, whole % 10 };
+        // A wheel turns only while the wheel to its right passes from 9 to 0
+        double[] rolls = { digits[1] == 9 && digits[2] == 9 ? roll : 0, digits[2] == 9 ? roll : 0, roll };
+
+        double wheelWidth = WHEEL_WIDTH, wheelHeight = WHEEL_HEIGHT, top = y + 16;
+
+        Shape oldClip = g2.getClip();
+
+        g2.setFont(WHEEL_FONT);
+
+        FontMetrics metrics = g2.getFontMetrics();
+
+        for (int i = 0; i < 3; i ++)
+        {
+            Rectangle2D wheel = new Rectangle2D.Double(x + 2 + i * wheelWidth, top, wheelWidth - 2, wheelHeight);
+
+            g2.setClip(oldClip);
+            g2.clip(wheel);
+            g2.setColor(i == 2 ? WHEEL_LAST_DIGIT : WHEEL_DIGIT);
+
+            // the digit that shows, and the next one while the wheel turns
+            for (int step = 0; step < (rolls[i] > 0 ? 2 : 1); step ++)
+            {
+                String digit = String.valueOf((digits[i] + step) % 10);
+                double baseline = top + wheelHeight / 2 + metrics.getAscent() * 0.36 + (step - rolls[i]) * wheelHeight;
+
+                g2.drawString(digit, (float) (wheel.getCenterX() - metrics.stringWidth(digit) / 2.), (float) baseline);
+            }
+        }
+
+        g2.setClip(oldClip);
+
         // Time: played and what is left of this side
         CassetteSide side = getSide();
         // While a take runs the time runs with it; what is left stays, the take makes the side longer
         double remaining = side != null ? Math.max(0, side.getDurationSeconds() - side.getPositionSeconds()) : 0;
         double position = side != null ? side.getPositionSeconds() + getTakeSeconds() : 0;
 
-        g2.setFont(new Font(Font.MONOSPACED, Font.BOLD, 15));
+        g2.setFont(TIME_FONT);
         g2.setColor(AMBER);
         g2.drawString(time(position), (float) x, (float) (y + 84));
         g2.setColor(TEXT);
         g2.drawString("-" + time(remaining), (float) (x + 66), (float) (y + 84));
-        label(g2, "TIME", x, y + 98);
-        label(g2, "REMAINING", x + 66, y + 98);
     }
 
     static public String time(double seconds)
@@ -556,9 +663,15 @@ public class DeckPanel extends JComponent
         return String.format("%02d:%02d", whole / 60, whole % 60);
     }
 
-    private void paintMeter(Graphics2D g2, double x, double y, int channel, String name)
+    static final private double METER_WIDTH = 160, METER_HEIGHT = 116, METER_RADIUS = 118, METER_SWEEP = Math.toRadians(32);
+    static final private double METER_FULL_SCALE = Math.pow(10, 3. / 20);
+    static final private Color PEAK_OFF = new Color(0x7a1f22), NEEDLE = new Color(0x101010), NEEDLE_SHADOW = new Color(0, 0, 0, 50);
+    static final private BasicStroke NEEDLE_STROKE = new BasicStroke(1.6f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND), NEEDLE_SHADOW_STROKE = new BasicStroke(2.2f);
+
+    /** The face of a meter with its scale. The needle and the peak lamp come from paintMeterMoving. */
+    private void paintMeter(Graphics2D g2, double x, double y, String name)
     {
-        double width = 160, height = 116;
+        double width = METER_WIDTH, height = METER_HEIGHT;
         Shape face = new RoundRectangle2D.Double(x, y, width, height, 8, 8);
 
         inset(g2, new RoundRectangle2D.Double(x - 3, y - 3, width + 6, height + 6, 10, 10), KEY_DARK);
@@ -570,9 +683,9 @@ public class DeckPanel extends JComponent
         g2.clip(face);
 
         // The needle turns around a point below the face
-        double pivotX = x + width / 2, pivotY = y + height + 30, radius = 118;
-        double sweep = Math.toRadians(32);
-        double fullScale = Math.pow(10, 3. / 20);
+        double pivotX = x + width / 2, pivotY = y + height + 30, radius = METER_RADIUS;
+        double sweep = METER_SWEEP;
+        double fullScale = METER_FULL_SCALE;
 
         g2.setStroke(new BasicStroke(1.4f));
 
@@ -619,21 +732,34 @@ public class DeckPanel extends JComponent
         g2.setFont(font(10, true));
         g2.drawString(name, (float) (x + 9), (float) (y + height - 9));
 
+        g2.setClip(oldClip);
+    }
+
+    /** What moves at a meter: the peak lamp and the needle. */
+    private void paintMeterMoving(Graphics2D g2, double x, double y, int channel)
+    {
+        double width = METER_WIDTH, height = METER_HEIGHT;
+        double pivotX = x + width / 2, pivotY = y + height + 30, radius = METER_RADIUS;
+
+        Shape oldClip = g2.getClip();
+
+        g2.clip(new RoundRectangle2D.Double(x, y, width, height, 8, 8));
+
         // Peak lamp
         boolean peak = System.nanoTime() < this.peakUntil[channel];
 
-        g2.setColor(peak ? RED : new Color(0x7a1f22));
+        g2.setColor(peak ? RED : PEAK_OFF);
         g2.fill(new Ellipse2D.Double(x + width - 18, y + height - 18, 9, 9));
 
         // Needle, a little beyond full scale is the stop
-        double position = Math.min(1.06, this.needle[channel] / fullScale);
-        double angle = -sweep + 2 * sweep * position;
+        double position = Math.min(1.06, this.needle[channel] / METER_FULL_SCALE);
+        double angle = -METER_SWEEP + 2 * METER_SWEEP * position;
 
-        g2.setColor(new Color(0, 0, 0, 50));
-        g2.setStroke(new BasicStroke(2.2f));
+        g2.setColor(NEEDLE_SHADOW);
+        g2.setStroke(NEEDLE_SHADOW_STROKE);
         g2.draw(new Line2D.Double(pivotX + 2, pivotY + 2, pivotX + 2 + Math.sin(angle) * (radius + 6), pivotY + 2 - Math.cos(angle) * (radius + 6)));
-        g2.setColor(new Color(0x101010));
-        g2.setStroke(new BasicStroke(1.6f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
+        g2.setColor(NEEDLE);
+        g2.setStroke(NEEDLE_STROKE);
         g2.draw(new Line2D.Double(pivotX, pivotY, pivotX + Math.sin(angle) * (radius + 6), pivotY - Math.cos(angle) * (radius + 6)));
 
         g2.setClip(oldClip);
@@ -1050,8 +1176,7 @@ public class DeckPanel extends JComponent
             g2.drawString(text, (float) (x + (width - metrics.stringWidth(text)) / 2.), (float) (y + height / 2 + metrics.getAscent() * 0.36));
         }
 
-        if (!this.partial)
-            this.hits.add(new Hit(shape, tip, enabled ? action : null));
+        this.hits.add(new Hit(shape, tip, enabled ? action : null));
     }
 
     /** A small lamp. */

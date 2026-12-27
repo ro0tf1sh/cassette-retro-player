@@ -3,8 +3,6 @@ package iamd.cassetteplayer.serialize;
 import java.awt.Color;
 import java.io.File;
 import java.io.FileNotFoundException;
-import java.io.FileReader;
-import java.io.FileWriter;
 import java.io.IOException;
 import java.util.ArrayList;
 import org.jaudiotagger.audio.exceptions.CannotReadException;
@@ -67,8 +65,13 @@ public class CassetteLibrarySerialization
         return modified != loadedModified || length != loadedLength;
     }
 
+    /** True while the file holds something that was not understood when it was read. */
+    static private boolean incomplete = false;
+
     static public void open(CassettePlayerDataModel playerDataModel, CassetteLibraryDataModel libraryDataModel)
     {
+        incomplete = false;
+
         rememberFileState();
 
         String stored = null;
@@ -114,6 +117,15 @@ public class CassetteLibrarySerialization
                         + iamd.cassetteplayer.Texts.t("It was left untouched. The changes made in this player were saved to:") + "\n" + copy,
                         "Cassette Retro Player", JOptionPane.WARNING_MESSAGE);
                 return;
+            }
+
+            // Fork: something of the file was not understood when it was read. What is stored now lacks that,
+            // so the file as it was is kept, once.
+            if (incomplete && file.isFile())
+            {
+                Files.copy(file.toPath(), new File(file.getPath() + ".unreadable-" + new SimpleDateFormat("yyyyMMdd-HHmmss").format(new Date())).toPath());
+
+                incomplete = false;
             }
 
             Path temporary = Files.createTempFile(file.toPath().toAbsolutePath().getParent(), ".cassettelibrary", ".tmp");
@@ -224,6 +236,15 @@ public class CassetteLibrarySerialization
         }
         catch(JSONException e)
         {
+            // Fork: a file that cannot be understood used to count as an empty library, without a word, and
+            // was then overwritten with that empty library when the program closed.
+            incomplete = true;
+
+            JOptionPane.showMessageDialog(null,
+                    iamd.cassetteplayer.Texts.t("The cassette library could not be read.") + "\n"
+                    + iamd.cassetteplayer.Texts.t("Before this player stores anything, the file is kept as a copy next to it.") + "\n" + file + "\n" + e.getMessage(),
+                    "Cassette Retro Player", JOptionPane.WARNING_MESSAGE);
+
             return;
         }
         
@@ -281,6 +302,9 @@ public class CassetteLibrarySerialization
                     | TagException | ReadOnlyFileException
                     | InvalidAudioFrameException | JSONException | InterruptedException e)
             {
+                // this cassette will be missing from what is stored next: the file is kept as a copy first
+                incomplete = true;
+
                 ErrorMessage.showErrorMessage(e);
             }
         }

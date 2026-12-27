@@ -14,8 +14,6 @@ import java.util.TreeMap;
 
 import javax.imageio.ImageIO;
 import javax.sound.sampled.AudioSystem;
-import javax.sound.sampled.Clip;
-import javax.sound.sampled.FloatControl;
 import javax.swing.ButtonGroup;
 import javax.swing.ImageIcon;
 import javax.swing.JButton;
@@ -55,18 +53,14 @@ public class CassettePlayerButtonWidget extends JPanel
     
     final private CustomJButton ejectButton;
     
-    private Clip clip = null;
+    // Fork: the click of the keys is one of the noises of the mechanism. It is as quiet as the others (it used
+    // to be far louder), the SND key of the deck switches it off with them, and its line to the sound card is
+    // only open while it sounds.
+    private iamd.cassetteplayer.audio.NoiseClip click = null;
     {
-        try
+        // -Dcassette.silent=true: no click, for test benches
+        if (!Boolean.getBoolean("cassette.silent"))
         {
-            // Fork: -Dcassette.silent=true, no click for test benches
-            if (Boolean.getBoolean("cassette.silent"))
-                throw new IllegalStateException("silent");
-
-            this.clip = AudioSystem.getClip();
-
-            // Fork: the click of the keys is one of the noises of the mechanism. It is as quiet as the others
-            // (it used to be far louder) and the SND key of the deck switches it off with them.
             try (javax.sound.sampled.AudioInputStream stream = AudioSystem.getAudioInputStream(
                     new java.io.BufferedInputStream(Main.class.getResourceAsStream("buttons/button14.wav"))))
             {
@@ -85,18 +79,15 @@ public class CassettePlayerButtonWidget extends JPanel
                     }
                 }
 
-                this.clip.open(format, pcm, 0, pcm.length);
+                this.click = new iamd.cassetteplayer.audio.NoiseClip("key click", format, pcm);
+            }
+            catch (Exception exc)
+            {
+                exc.printStackTrace(System.out);
             }
         }
-        catch (Exception exc)
-        {
-            this.clip = null;
+    }
 
-            if (!(exc instanceof IllegalStateException))
-                exc.printStackTrace(System.out);
-        }
-    }    
-    
     final private CassettePlayerDataModel playerDataModel;
 
     public CassettePlayerButtonWidget(CassettePlayerDataModel playerDataModel) throws IOException
@@ -228,22 +219,8 @@ public class CassettePlayerButtonWidget extends JPanel
 
         this.clickCount ++;
 
-        if (this.clip != null)
-        {
-            this.clip.setFramePosition(0);
-            
-            if (this.clip.isControlSupported(FloatControl.Type.MASTER_GAIN) && playerDataModel.getMasterGain() >= 0)
-            {
-                FloatControl masterGainControl = (FloatControl) this.clip.getControl(FloatControl.Type.MASTER_GAIN);
-                
-                float value = masterGainControl.getMinimum() + 
-                        (masterGainControl.getMaximum() - masterGainControl.getMinimum()) * playerDataModel.getMasterGain() / 100;
-                
-                masterGainControl.setValue(value);
-            }
-            
-            this.clip.start();
-        }
+        if (this.click != null)
+            this.click.play(playerDataModel.getMasterGain());
     }
     
     public void popAllButtons()

@@ -96,6 +96,16 @@ public class MP3FilePlayer implements TrackPlayer
             this.channels = null;
         }
             
+        // Fork: the blank tape (no file) is the same ten seconds of noise in every piece of every cassette. It
+        // used to be read, copied and counted through again for each piece: thousands of times for a library.
+        if (file == null && blankContent != null)
+        {
+            this.mediaContent = blankContent;
+            this.frameCount = blankFrameCount;
+
+            return;
+        }
+
         byte[] buffer = new byte[1024 * 1024];
         
         try (ByteArrayOutputStream baos = new ByteArrayOutputStream())
@@ -116,7 +126,17 @@ public class MP3FilePlayer implements TrackPlayer
             
             this.frameCount = audioPlayer.getCurrentFrame();
         }
+
+        if (file == null)
+        {
+            blankFrameCount = this.frameCount;
+            blankContent = this.mediaContent;
+        }
     }
+
+    /** The noise of blank tape, shared by all its pieces. Only read from, never changed. */
+    static private volatile byte[] blankContent = null;
+    static private volatile int blankFrameCount = 0;
 
     public boolean play() throws IOException, JavaLayerException
     {
@@ -214,9 +234,28 @@ public class MP3FilePlayer implements TrackPlayer
                     catch (RuntimeException e1)
                     {
                         // Stopped in the first moments, while the sound card was being set up: the decoder
-                        // then finds its output gone. Not an error. Anything else is one.
-                        if (MP3FilePlayer.this.thread == self)
-                            throw e1;
+                        // then finds its output gone. Not an error. Anything else is one: it is shown and the
+                        // track is stopped. Thrown on, it ended this thread and left the deck standing in PLAY.
+                        SwingUtilities.invokeLater(new Runnable()
+                        {
+                            @Override
+                            public void run()
+                            {
+                                if (MP3FilePlayer.this.thread != self)
+                                    return;
+
+                                try
+                                {
+                                    MP3FilePlayer.this.stop();
+                                }
+                                catch (IOException | InterruptedException | RuntimeException e2)
+                                {
+                                    // the report of the first failure follows
+                                }
+
+                                ErrorMessage.showErrorMessage(e1);
+                            }
+                        });
                     }
                     catch (JavaLayerException | IOException e1)
                     {
@@ -347,7 +386,7 @@ public class MP3FilePlayer implements TrackPlayer
         {
             int durationHour = durationMin / 60;
 
-            durationMin %= durationMin;
+            durationMin %= 60;
 
             return String.format("%d:%02d:%02d", durationHour, durationMin, durationSec);
         }

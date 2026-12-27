@@ -44,8 +44,12 @@ public class CassetteLibraryDataModel
         
         this.cassettes.remove(indexOfCassetteToRemove);
         
-        if (indexOfCassetteToRemove == this.cassettes.size())
+        // Fork: the cassette in the deck stays the one in the deck. Only when the last of the shelf was removed
+        // the index was reset; otherwise the next cassette silently took the place of the removed one.
+        if (indexOfCassetteToRemove == this.currentCassetteIndex)
             this.currentCassetteIndex = -1;
+        else if (indexOfCassetteToRemove >= 0 && indexOfCassetteToRemove < this.currentCassetteIndex)
+            this.currentCassetteIndex --;
 
         for (Listener listener : this.listeners)
             listener.onCasseteListUpdated();

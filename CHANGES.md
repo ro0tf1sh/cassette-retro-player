@@ -50,6 +50,23 @@ This fork starts from the last published source of the original
   The meters are painted 20 times a second and the reels of a playing tape 17 times, which is as much as the
   eye follows. Winding keeps the full rate.
 - Putting a cassette into the deck sounds like two soft clicks, no longer like a signal.
+- The cassette and the front panel are put together from finished layers: the shell with its label is one
+  picture with holes, each reel hub a small picture per position, the faces of the meters one picture. While a
+  tape runs, a new picture is a few copies and a few lines.
+- The noises of the mechanism held six lines to the sound card open as long as the program ran, each with a
+  thread of its own. A line is now open only while a noise sounds.
+- The noise of blank tape is loaded once instead of once for every ten seconds of blank tape of every cassette.
+- Timers no longer work when nothing moves: the still part of the front panel and the cassette are painted
+  again only when they show something else, the winding timer stops at the end of the tape, the state for the
+  media keys is only put together when a desktop listens, and a key of the deck no longer walks through every
+  file of the library.
+- A library file that cannot be read is no longer taken for an empty library and overwritten: the player says
+  so and keeps the file as a copy before it stores anything.
+- A failure inside a playing track is reported and stops the deck; it used to leave the deck standing in PLAY.
+- Tracks of an hour or more showed their minutes as 00.
+- Removing a cassette from the shelf could silently put its neighbour into the deck.
+- Volume, status and the commands of the tape machine are safe to use from the playing threads and the window
+  at the same time.
 
 ## Removed
 

@@ -21,7 +21,7 @@ This fork starts from the last published source of the original
 - Test benches (`test/`), build and start scripts.
 - Packages for Debian and Fedora (`packaging/`), and a version number of its own: this is 0.66 of the fork.
 - A script that builds a folder for Windows with the player, a Java runtime and a starter exe
-  (`packaging/build-windows.sh`).
+  (`packaging/build-windows.sh`). On Windows the REC key says that recording is not available there.
 
 ## Changed
 

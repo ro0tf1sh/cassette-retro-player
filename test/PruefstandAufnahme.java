@@ -163,6 +163,17 @@ public class PruefstandAufnahme
         pruefe("am Ende: " + dateien(ablage).size() + " Dateien, alle .flac, kein ffmpeg uebrig", dateien(ablage).stream().allMatch(f -> f.getName().endsWith(".flac")) && ffmpegReste() == 0);
         auf(() -> { b[0] = male(); }); ImageIO.write(b[0], "png", new File(bilder, "aufnahme-fertig.png"));
 
+        // Auf Windows gibt es die Aufnahme nicht: klare Meldung statt eines Fehlers aus einem fehlenden Programm
+        String system = System.getProperty("os.name");
+        System.clearProperty("cassette.record.input");
+        System.setProperty("os.name", "Windows 11");
+        String meldung = null;
+        try { new iamd.cassetteplayer.audio.Recorder().start(new File(ablage, "windows.flac"), null, null); }
+        catch (java.io.IOException e) { meldung = e.getMessage(); }
+        finally { System.setProperty("os.name", system); if (ton != null) System.setProperty("cassette.record.input", ton); }
+        pruefe("Windows: Aufnahme sagt klar, dass es sie dort nicht gibt: " + meldung, meldung != null && meldung.startsWith("Recording is not available on Windows"));
+        pruefe("Windows: keine Datei angelegt", !new File(ablage, "windows.flac").exists() && !new File(ablage, "windows.flac.part").exists());
+
         System.out.println("Ergebnis: " + ok + " ok, " + fehler + " Fehler");
         System.exit(fehler == 0 ? 0 : 1);
     }

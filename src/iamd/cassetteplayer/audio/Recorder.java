@@ -141,6 +141,10 @@ final public class Recorder
             return arguments;
         }
 
+        // A take comes from the sound server of a Linux desktop (PulseAudio or PipeWire), Windows has none
+        if (System.getProperty("os.name", "").startsWith("Windows"))
+            throw new IOException("Recording is not available on Windows. It needs the sound server of a Linux desktop.");
+
         String source = System.getProperty("cassette.record.source");
 
         if ((source == null || source.trim().isEmpty()) && microphone)

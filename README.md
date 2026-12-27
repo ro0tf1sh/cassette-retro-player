@@ -35,6 +35,67 @@ around them and plays modern formats.
 
 The cassettes and tracks in the pictures are made up.
 
+## The controls, one by one
+
+<p align="center"><img src="docs/deck.png" alt="The front panel of the deck" width="100%"></p>
+
+Every key shows a tip when the mouse rests on it.
+
+### The shelf
+
+| | |
+|---|---|
+| Drag music files or a playlist onto the shelf | makes a new cassette. The files are split over side A and side B so that both sides play equally long. |
+| Left click on a cassette | puts it into the deck |
+| Right click on a cassette | **Edit case design**, **Edit content**, **Delete**, and **Find missing files** if a file of a cassette is not where it was |
+| Mouse wheel | scrolls the shelf |
+| `Ctrl` + mouse wheel | more or fewer cassettes in a row |
+| `←` `→` `↑` `↓`, `Enter` | choose a cassette, put it into the deck |
+
+**Edit content** shows the two sides as lists. Drag files or playlists into a list to add tracks. A right click on a track moves it up or down, removes it or shows its file in the file manager.
+
+**Edit case design** changes the design of the label (three designs), the colours of case, label, text and reels, the fonts, and what is written in the header line and the body of the label.
+
+### The transport keys
+
+The row at the bottom, from left to right.
+
+| Key | |
+|---|---|
+| **Eject** | stops and goes back to the shelf |
+| **Stop** | stops. The tape stays where it is, also when the program is closed. |
+| **Rewind**, **Fast forward** | wind the tape, with the sound of the motor |
+| **Play** | plays from where the tape stands |
+| **Pause** | holds the tape, pressed again it runs on |
+| **Reverse** | turns the cassette over to the other side, at the same place of the tape |
+
+The mouse wheel over the cassette changes the volume.
+
+### The front panel, left: counter and meters
+
+| | |
+|---|---|
+| **COUNTER** | a three-digit tape counter. It counts turns of the reel like a real one, so it is not a clock: it runs faster at the start of a side than at the end. |
+| **RESET** (round key) | sets the counter to 000 at this place of the tape |
+| **MEM** | memory stop: rewinding stops by itself where the counter reads 000 |
+| **TIME**, **REMAINING** | time played and time left on this side |
+| **VU** L and R | the level of the left and the right channel. The red lamp lights when the needle goes beyond +3. |
+
+### The front panel, right: display and keys
+
+| | |
+|---|---|
+| Display | side, number of the track on this side, artist and title |
+| **AUTO REVERSE** OFF / ONCE / LOOP | what happens at the end of a side: stop, play the other side and stop, or turn at every end until you stop it |
+| **TRACK SEARCH** back / forward | winds to the start of this track (pressed again: the one before) or of the next track, and plays |
+| **MECH** SND | the noises of the mechanism on or off: motor while winding, the cassette door, the head |
+| **LEVEL** AUTO | the same loudness from track to track. Every file is measured once in the background; the tip of the key says how many are still to be measured. Works at once, also in the middle of a track. |
+| **CASE** LIST | opens the case with the track list of both sides, the running track is marked. A click on the case closes it. |
+| FIND | searches artist, title, album and cassette names in all cassettes. Several words narrow the search. `Enter` or a double click winds the tape to the track and plays. |
+| **RECORD** REC | records onto this side as a new track at its end. Pressed again (or Stop) ends the take. The lamp is red while recording, counter, time and reels run along. |
+| PC / MIC | what REC records: what the computer is playing, or the microphone |
+| **TAPE MACHINE**, **TAPE**, **DOLBY NR** | remote control for an external tape simulation, see [below](#the-tape-machine-keys). Dark without one. |
+
 ## Requirements
 
 - Linux with PulseAudio or PipeWire. Developed and tested on Debian 13 with KDE Plasma. The original ran on
@@ -72,10 +133,12 @@ what this fork writes.** Keep a copy if you want to go back.
 | `←` `→` | rewind / fast forward |
 | `Page Up` `Page Down` | track search back / forward |
 | `Ctrl+F` | find a track in all cassettes |
-| `I` | open or close the case |
+| `I` or `Insert` | open or close the case |
 | `R` | record |
 | `0` | counter reset |
 | `Esc` `Backspace` | stop, then back to the shelf |
+| `←` `→` `↑` `↓`, `Enter` | on the shelf: choose a cassette, put it into the deck |
+| media keys | play/pause, stop, next and previous track |
 
 ## Settings
 
@@ -86,6 +149,7 @@ Options go on the command line of `run.sh` or, one per line, into a file `run.lo
 | `-Dcassette.record.folder=<folder>` | where recordings are stored (default `~/Cassette recordings`) |
 | `-Dcassette.record.source=<name>` | a PulseAudio/PipeWire source to record from |
 | `-Dcassette.record.maxminutes=<n>` | a recording ends by itself after this time (default 60) |
+| `-Dcassette.mechanic.volume=<0..100>` | how loud the mechanism noises are (default 35) |
 | `-Dcassette.mediakeys=off` | do not show the player to the desktop |
 | `-Dcassette.language=en` or `de` | language of menus and tips (default: that of the system; English and German exist) |
 | `-Dcassette.ffmpeg=<path>`, `-Dcassette.ffprobe=<path>` | other ffmpeg binaries |

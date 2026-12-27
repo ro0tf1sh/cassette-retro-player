@@ -110,6 +110,36 @@ public class DeckPanel extends JComponent
     final private long[] peakUntil = new long[2];
     private long lastTick = System.nanoTime();
 
+    // What moves all the time (counter, time, needles) is on the left, x 0..532 of the panel. Only this part
+    // is painted again 30 times a second, and only if something in it has moved. The whole panel follows
+    // three times a second and at once after a click. Painting everything every time cost a fifth of a core.
+    static final private double FAST_WIDTH = 532;
+    static final private int SLOW_EVERY = 10;
+    private int slowTicks = 0;
+    private boolean partial = false;
+    final private double[] paintedNeedle = { -1, -1 };
+    final private boolean[] paintedPeak = new boolean[2];
+    private double paintedCounter = Double.NaN;
+
+    private java.awt.Rectangle getFastRegion()
+    {
+        return new java.awt.Rectangle(0, 0, (int) Math.floor(this.offsetX + FAST_WIDTH * this.scale), this.getHeight());
+    }
+
+    private boolean hasMoved()
+    {
+        long now = System.nanoTime();
+
+        for (int channel = 0; channel < 2; channel ++)
+        {
+            if (Math.abs(this.needle[channel] - this.paintedNeedle[channel]) > 0.002 || (now < this.peakUntil[channel]) != this.paintedPeak[channel])
+                return true;
+        }
+
+        // also true while it was never painted (NaN)
+        return !(Math.abs(this.getCounter() - this.paintedCounter) < 0.004);
+    }
+
     private CassetteSide counterSide = null;
     private double counterZero = 0;
 
@@ -221,7 +251,13 @@ public class DeckPanel extends JComponent
         if (this.getHeight() != this.getPreferredSize().height)
             this.revalidate();
 
-        this.repaint();
+        if (++ this.slowTicks >= SLOW_EVERY)
+        {
+            this.slowTicks = 0;
+            this.repaint();
+        }
+        else if (this.hasMoved())
+            this.repaint(this.getFastRegion());
     }
 
     /** Moves the needles on by this time. Separate from the timer so a test can call it. */
@@ -345,13 +381,33 @@ public class DeckPanel extends JComponent
             g2.translate(this.offsetX, 0);
             g2.scale(this.scale, this.scale);
 
-            this.hits.clear();
+            // Only the moving part was asked for: the keys and their places stay as they are
+            java.awt.Rectangle asked = g.getClipBounds();
+
+            this.partial = asked != null && asked.width < this.getWidth() && this.getFastRegion().contains(asked);
+
+            if (!this.partial)
+                this.hits.clear();
 
             paintCounter(g2, 16, 8);
             paintMeter(g2, 192, 8, 0, "L");
             paintMeter(g2, 362, 8, 1, "R");
-            paintDisplay(g2, 540, 8, 404, 30);
-            paintSwitches(g2, 540, 44, 404);
+
+            if (!this.partial)
+            {
+                paintDisplay(g2, 540, 8, 404, 30);
+                paintSwitches(g2, 540, 44, 404);
+            }
+
+            long now = System.nanoTime();
+
+            for (int channel = 0; channel < 2; channel ++)
+            {
+                this.paintedNeedle[channel] = this.needle[channel];
+                this.paintedPeak[channel] = now < this.peakUntil[channel];
+            }
+
+            this.paintedCounter = this.getCounter();
         }
         finally
         {
@@ -432,7 +488,7 @@ public class DeckPanel extends JComponent
         g2.draw(key);
         label(g2, "RESET", x + 3 * wheelWidth + 14, top + 46);
 
-        this.hits.add(new Hit(key, "Counter reset: sets the counter to 000 at this place of the tape", new Runnable()
+        if (!this.partial) this.hits.add(new Hit(key, "Counter reset: sets the counter to 000 at this place of the tape", new Runnable()
         {
             @Override
             public void run()
@@ -967,7 +1023,8 @@ public class DeckPanel extends JComponent
             g2.drawString(text, (float) (x + (width - metrics.stringWidth(text)) / 2.), (float) (y + height / 2 + metrics.getAscent() * 0.36));
         }
 
-        this.hits.add(new Hit(shape, tip, enabled ? action : null));
+        if (!this.partial)
+            this.hits.add(new Hit(shape, tip, enabled ? action : null));
     }
 
     /** A small lamp. */

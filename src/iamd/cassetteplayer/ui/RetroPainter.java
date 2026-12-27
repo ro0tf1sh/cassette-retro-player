@@ -28,8 +28,43 @@ public class RetroPainter {
     public RetroPainter() {
     }
 
+    /**
+     * The background is rendered once per size and then only copied. Rendering it (gradients, a soft light,
+     * antialiased slanted lines over the whole window) took some 20 ms, and the deck asks for it 33 times a
+     * second while a tape runs: that alone kept one processor core busy.
+     */
+    static private final java.util.LinkedHashMap<Long, java.awt.image.BufferedImage> CACHE = new java.util.LinkedHashMap<Long, java.awt.image.BufferedImage>(8, 0.75f, true) {
+        @Override
+        protected boolean removeEldestEntry(java.util.Map.Entry<Long, java.awt.image.BufferedImage> eldest) {
+            return size() > 3;
+        }
+    };
+
     public static void paintBackground(Graphics2D g, Dimension d) {
         int w = d.width, h = d.height;
+        if (w <= 0 || h <= 0) {
+            return;
+        }
+        java.awt.image.BufferedImage image;
+        synchronized (CACHE) {
+            long key = ((long) w << 32) | h;
+            image = CACHE.get(key);
+            if (image == null) {
+                java.awt.GraphicsConfiguration configuration = g.getDeviceConfiguration();
+                image = configuration != null ? configuration.createCompatibleImage(w, h)
+                        : new java.awt.image.BufferedImage(w, h, java.awt.image.BufferedImage.TYPE_INT_RGB);
+                Graphics2D g2 = image.createGraphics();
+                // the settings the panels paint with, so the picture is the same as when it was painted directly
+                g2.setRenderingHints(g.getRenderingHints());
+                render(g2, w, h);
+                g2.dispose();
+                CACHE.put(key, image);
+            }
+        }
+        g.drawImage(image, 0, 0, null);
+    }
+
+    static private void render(Graphics2D g, int w, int h) {
         Object alt = g.getRenderingHint(RenderingHints.KEY_ANTIALIASING);
         java.awt.Paint altFarbe = g.getPaint();
         java.awt.Stroke altStrich = g.getStroke();

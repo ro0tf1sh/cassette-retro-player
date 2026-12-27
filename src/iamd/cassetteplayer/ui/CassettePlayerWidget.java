@@ -192,6 +192,8 @@ public class CassettePlayerWidget extends GraphicsPanel
             this.libraryDataModel.getCurrentCassette().invalidateCache();
     }
     
+    private int idleTicks = 0;
+
     protected void tick()
     {
         Cassette currentCassette = this.libraryDataModel.getCurrentCassette();
@@ -236,9 +238,84 @@ public class CassettePlayerWidget extends GraphicsPanel
                 factor = 1;
 
             this.rotation += factor;
-            
-            repaint();
+
+            // Fork: the whole picture three times a second, which is enough for everything that changes
+            // slowly. In between only the reels and the tape window, and only while they move and can be
+            // seen. Painting everything 33 times a second kept one processor core busy.
+            if (++ this.idleTicks >= 10)
+            {
+                this.idleTicks = 0;
+                repaint();
+            }
+            else if (factor != 0 && !this.caseShown)
+            {
+                java.awt.Rectangle moving = currentCassette.getMovingBounds();
+
+                if (moving == null)
+                    repaint();
+                else
+                    repaint(moving);
+            }
         }
+    }
+
+    private java.awt.image.BufferedImage frame = null;
+
+    /**
+     * Fork: as in GraphicsPanel, the picture is made in a buffer and then copied to the screen, with the same
+     * quality settings. But only the part that was asked for is made again: the base class painted the whole
+     * panel every time, also when only the reels had moved.
+     */
+    @Override
+    public void paint(java.awt.Graphics g)
+    {
+        int width = this.getWidth(), height = this.getHeight();
+
+        if (width <= 0 || height <= 0)
+            return;
+
+        java.awt.Rectangle part = g.getClipBounds();
+
+        if (this.frame == null || this.frame.getWidth() != width || this.frame.getHeight() != height)
+        {
+            this.frame = new java.awt.image.BufferedImage(width, height, java.awt.image.BufferedImage.TYPE_INT_RGB);
+            part = null;
+        }
+
+        Graphics2D g2 = this.frame.createGraphics();
+
+        try
+        {
+            // always a rectangle, also for the whole picture: the edges of the tape window come out the
+            // same in both cases, so nothing flickers between a part and a whole picture
+            g2.setClip(part != null ? part : new java.awt.Rectangle(0, 0, width, height));
+
+            g2.setRenderingHint(java.awt.RenderingHints.KEY_ANTIALIASING, java.awt.RenderingHints.VALUE_ANTIALIAS_ON);
+            g2.setRenderingHint(java.awt.RenderingHints.KEY_INTERPOLATION, java.awt.RenderingHints.VALUE_INTERPOLATION_BILINEAR);
+            g2.setRenderingHint(java.awt.RenderingHints.KEY_TEXT_ANTIALIASING, java.awt.RenderingHints.VALUE_TEXT_ANTIALIAS_ON);
+            g2.setRenderingHint(java.awt.RenderingHints.KEY_COLOR_RENDERING, java.awt.RenderingHints.VALUE_COLOR_RENDER_QUALITY);
+            g2.setRenderingHint(java.awt.RenderingHints.KEY_STROKE_CONTROL, java.awt.RenderingHints.VALUE_STROKE_PURE);
+            g2.setRenderingHint(java.awt.RenderingHints.KEY_RENDERING, java.awt.RenderingHints.VALUE_RENDER_QUALITY);
+
+            this.paint(g2, this.getTransform(), this.getSize());
+
+            // After a whole picture the moving part is painted once more as a part. Its edges are smoothed
+            // a trace differently in the two cases, and so they always come from the same one: no shimmer.
+            Cassette cassette = this.libraryDataModel.getCurrentCassette();
+            java.awt.Rectangle moving = part == null && cassette != null && !this.caseShown ? cassette.getMovingBounds() : null;
+
+            if (moving != null)
+            {
+                g2.setClip(moving);
+                this.paint(g2, this.getTransform(), this.getSize());
+            }
+        }
+        finally
+        {
+            g2.dispose();
+        }
+
+        g.drawImage(this.frame, 0, 0, null);
     }
 
     @Override

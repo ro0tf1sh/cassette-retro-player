@@ -30,6 +30,25 @@ final public class MechanicSounds
 
     static final private int RATE = 44100;
 
+    /**
+     * How loud the noises are against the music, in percent of what they were rendered at. They are a detail in
+     * the background, at full level they soon get on the nerves. -Dcassette.mechanic.volume=<0..100> changes it.
+     */
+    static final public int DEFAULT_VOLUME = 35;
+    static final private double VOLUME = readVolume() / 100.;
+
+    static public int readVolume()
+    {
+        try
+        {
+            return Math.max(0, Math.min(100, Integer.parseInt(System.getProperty("cassette.mechanic.volume", "" + DEFAULT_VOLUME).trim())));
+        }
+        catch (NumberFormatException e)
+        {
+            return DEFAULT_VOLUME;
+        }
+    }
+
     final private EnumMap<Sound, Clip> clips = new EnumMap<>(Sound.class);
 
     private boolean enabled = true;
@@ -191,7 +210,7 @@ final public class MechanicSounds
 
         for (int i = 0; i < samples.length; i ++)
         {
-            int value = (int) Math.round(Math.max(-1, Math.min(1, samples[i])) * 32767);
+            int value = (int) Math.round(Math.max(-1, Math.min(1, samples[i])) * VOLUME * 32767);
 
             pcm[2 * i] = (byte) value;
             pcm[2 * i + 1] = (byte) (value >> 8);

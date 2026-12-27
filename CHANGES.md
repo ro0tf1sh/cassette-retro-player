@@ -42,6 +42,9 @@ This fork starts from the last published source of the original
 - A track whose file is missing keeps its place on the tape and is skipped, instead of an error.
 - The LEVEL AUTO key works at once in the running track, not only from the next track on.
 - Messages of the TAPE MACHINE keys are translated.
+- The mechanism noises are much quieter (35 percent of before) and their level can be set.
+- A running tape needed a whole processor core for painting. The background is rendered once per window
+  size, and while the tape runs only the reels, the tape window, the counter and the meters are painted again.
 
 ## Removed
 

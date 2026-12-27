@@ -93,6 +93,73 @@ public class CassettePainter
 	static final private Shape LABEL_HOLE = createAdvancedSymmetricalShape(233, 158, 286, 32);
 
 	BufferedImage image;
+
+    // Fork: these areas never change, they used to be built again for every picture
+    static final private Area AROUND_SPOOLS, SHELL, MOVING_PARTS;
+
+    static
+    {
+        Area leftSpool = new Area(new Ellipse2D.Double(SPOOL_X_DECENTERING - SPOOL_RADIUS, SPOOL_Y - SPOOL_RADIUS, 2 * SPOOL_RADIUS, 2 * SPOOL_RADIUS));
+        Area rightSpool = new Area(new Ellipse2D.Double(-SPOOL_X_DECENTERING - SPOOL_RADIUS, SPOOL_Y - SPOOL_RADIUS, 2 * SPOOL_RADIUS, 2 * SPOOL_RADIUS));
+
+        AROUND_SPOOLS = new Area(new Rectangle2D.Double(-CASSETTE_IMAGE_SIZE.width, 0, 2 * CASSETTE_IMAGE_SIZE.width, CASSETTE_IMAGE_SIZE.height));
+        AROUND_SPOOLS.subtract(leftSpool);
+        AROUND_SPOOLS.subtract(rightSpool);
+
+        SHELL = new Area(CASSETTE_OUTLINE);
+        SHELL.subtract(leftSpool);
+        SHELL.subtract(rightSpool);
+
+        for (Shape trapozoidHole : TRAPEZOID_HOLES)
+            SHELL.subtract(new Area(trapozoidHole));
+
+        SHELL.subtract(new Area(CENTER_RECT_CLIP));
+
+        // What changes while the tape runs: the reels and the tape behind the window
+        MOVING_PARTS = new Area(CENTER_RECT_CLIP);
+        MOVING_PARTS.add(leftSpool);
+        MOVING_PARTS.add(rightSpool);
+    }
+
+    private java.awt.Rectangle movingBounds = null;
+
+    // The four areas painting is limited to, cut to the part that was asked for. Cutting them is slow and the
+    // result only changes with the size of the window or the part, so it is kept.
+    final private Shape[] clips = new Shape[4];
+    final private String[] clipKeys = new String[4];
+
+    private Shape getClip(int index, Shape outerClip, AffineTransform tx2, Shape shape)
+    {
+        java.awt.geom.Rectangle2D outer = outerClip == null ? null : outerClip.getBounds2D();
+        String key = tx2.getScaleX() + " " + tx2.getShearX() + " " + tx2.getShearY() + " " + tx2.getScaleY() + " " + tx2.getTranslateX() + " " + tx2.getTranslateY()
+                + " " + (outer == null ? "" : outer.getX() + " " + outer.getY() + " " + outer.getWidth() + " " + outer.getHeight());
+
+        if (!key.equals(this.clipKeys[index]) || (outerClip != null && !(outerClip instanceof java.awt.geom.Rectangle2D)))
+        {
+            Area area = new Area(tx2.createTransformedShape(shape));
+
+            if (outerClip != null)
+                area.intersect(new Area(outerClip));
+
+            if (outerClip != null && !(outerClip instanceof java.awt.geom.Rectangle2D))
+                return area;
+
+            this.clips[index] = area;
+            this.clipKeys[index] = key;
+        }
+
+        return this.clips[index];
+    }
+
+    /**
+     * Where the reels and the tape window were painted last, in the coordinates of the component. While the
+     * tape runs only this part has to be painted again, about a tenth of the cassette. Null before the first
+     * picture.
+     */
+    public java.awt.Rectangle getMovingBounds()
+    {
+        return this.movingBounds == null ? null : new java.awt.Rectangle(this.movingBounds);
+    }
 	private int imageX, imageY;
 	private double[] imageKey = new double[4];
     
@@ -208,9 +275,16 @@ public class CassettePainter
     
     public Shape paintCassette(Graphics2D g2, Dimension screenSize, AffineTransform tx2, CassetteDesignDataModel cassettePainterDataModel, CassetteSide cassetteSide, int currentFrame, int frameCount, int rotation)
     {
+        // Fork: painting stays inside the area that was asked for. It used to replace that area by its own,
+        // so a request for the tape window alone (see getMovingBounds) still painted the whole cassette.
+        final Shape outerClip = g2.getClip();
+
         try (ScopedAffineTransform gast = new ScopedAffineTransform(tx2))
         {
             tx2.translate(CASSETTE_IMAGE_SIZE.getWidth() / 2, 7);
+
+            this.movingBounds = tx2.createTransformedShape(MOVING_PARTS).getBounds();
+            this.movingBounds.grow(3, 3);
 
             for (int i = 0; i < 2; i ++)
             {
@@ -218,7 +292,7 @@ public class CassettePainter
                 {
                     tx2.translate((i == 0 ? 1 : -1) * SPOOL_CENTER.getX(), SPOOL_CENTER.getY());
     
-                    g2.setClip(tx2.createTransformedShape(SPOOL_CIRCLE));
+                    g2.setClip(this.getClip(i, outerClip, tx2, SPOOL_CIRCLE));
     
                     double radius = 42;
                     Ellipse2D.Double circle = new Ellipse2D.Double(-radius, -radius, 2 * radius, 2 * radius);
@@ -267,13 +341,7 @@ public class CassettePainter
                     TAPE_MIN_SIZE + (TAPE_MAX_SIZE - TAPE_MIN_SIZE) * progress, 
                     TAPE_MAX_SIZE + (TAPE_MIN_SIZE - TAPE_MAX_SIZE) * progress, };
             
-            Area area = new Area(new Rectangle2D.Double(
-                    -CASSETTE_IMAGE_SIZE.width, 0, 
-                    2 * CASSETTE_IMAGE_SIZE.width, 
-                    CASSETTE_IMAGE_SIZE.height));
-            area.subtract(new Area(new Ellipse2D.Double(SPOOL_X_DECENTERING - SPOOL_RADIUS, SPOOL_Y - SPOOL_RADIUS, 2 * SPOOL_RADIUS, 2 * SPOOL_RADIUS)));
-            area.subtract(new Area(new Ellipse2D.Double(-SPOOL_X_DECENTERING - SPOOL_RADIUS, SPOOL_Y - SPOOL_RADIUS, 2 * SPOOL_RADIUS, 2 * SPOOL_RADIUS)));
-            g2.setClip(tx2.createTransformedShape(area));
+            g2.setClip(this.getClip(2, outerClip, tx2, AROUND_SPOOLS));
 
             // Fork: the window used to show the background of the program. On the dark background the
             // dark tape could not be seen any more, so the window now has the light inside of a shell behind it
@@ -329,19 +397,11 @@ public class CassettePainter
 
             BufferedImage bufferedImage = createCassette(screenSize, tx2, cassettePainterDataModel, cassetteSide, -rotation);
             
-            Area area3 = new Area(CASSETTE_OUTLINE);
-            area3.subtract(new Area(new Ellipse2D.Double(SPOOL_X_DECENTERING - SPOOL_RADIUS, SPOOL_Y - SPOOL_RADIUS, 2 * SPOOL_RADIUS, 2 * SPOOL_RADIUS)));
-            area3.subtract(new Area(new Ellipse2D.Double(-SPOOL_X_DECENTERING - SPOOL_RADIUS, SPOOL_Y - SPOOL_RADIUS, 2 * SPOOL_RADIUS, 2 * SPOOL_RADIUS)));
-            
-            for (Shape trapozoidHole : TRAPEZOID_HOLES)
-                area3.subtract(new Area(trapozoidHole));
-
-            area3.subtract(new Area(CENTER_RECT_CLIP));
-            g2.setClip(tx2.createTransformedShape(area3));
+            g2.setClip(this.getClip(3, outerClip, tx2, SHELL));
 
             g2.drawImage(bufferedImage, this.imageX, this.imageY, null);
-            
-            g2.setClip(null);
+
+            g2.setClip(outerClip);
 
             g2.setStroke(new BasicStroke());
             

@@ -2,12 +2,18 @@ Cassette Retro Player (fork)
 
 This product includes software developed by Ismael Aguilera:
 Cassette Retro Player 0.1.2, https://sourceforge.net/projects/cassette-retro-player/
-published under the Apache License, Version 2.0.
+published under the Apache License, Version 2.0. The author has since moved the project to
+https://github.com/iams83/CassetteRetroPlayer
 
 vendor/iamd-ui-orgjson/ contains compiled classes taken unchanged from the published
-CassetteRetroPlayer-0.1.2.jar, because their sources are not part of the published repository:
-  - iamd.ui.* and iamd.rsrc.*  helper library of the original author
+CassetteRetroPlayer-0.1.2.jar:
+  - iamd.ui.* and iamd.rsrc.*  IamdUI, the helper library of the original author. He has confirmed
+                               that it is under the Apache License, Version 2.0 as well and has
+                               published its source code at https://github.com/iams83/IamdUI
   - org.json.*                 JSON in Java, https://github.com/stleary/JSON-java
+
+src/iamd/ui/ColorEditor.java is one file of IamdUI in source form, as first published there, with a
+correction of this fork (see the head of the file). It replaces the compiled class of the same name.
 
 libs/ contains the libraries the original ships with: JLayer, MP3SPI, Tritonus share, JOrbis, JOgg,
 VorbisSPI, JSpeex, Jaudiotagger, FileDrop and the Commons Logging API. Each stays under its own licence.

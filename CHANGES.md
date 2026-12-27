@@ -68,6 +68,9 @@ This fork starts from the last published source of the original
 - The shelf is painted again when the mouse is over another cassette, not at every movement of the mouse.
 - Blocks that existed several times are one helper each (volume on a line, ending a take, leaving an editor);
   the unused debug output of the tracks is removed.
+- "Cancel" in the colour dialog of the design editor keeps the colour, and the dialog cannot open a second
+  time when the focus comes back. The correction follows the one the original author made in his helper
+  library IamdUI.
 - A library file that cannot be read is no longer taken for an empty library and overwritten: the player says
   so and keeps the file as a copy before it stores anything.
 - A failure inside a playing track is reported and stops the deck; it used to leave the deck standing in PLAY.

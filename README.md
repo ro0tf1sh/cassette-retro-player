@@ -185,6 +185,8 @@ other desktops) have seen little testing so far. Bug reports are welcome.
 ## Credits and licence
 
 - Original program, cassette designs and artwork: **Ismael Aguilera**, Cassette Retro Player 0.1.2,
-  published on SourceForge under the Apache License 2.0.
+  published on SourceForge under the Apache License 2.0. He now keeps the original at
+  [iams83/CassetteRetroPlayer](https://github.com/iams83/CassetteRetroPlayer) and its helper library at
+  [iams83/IamdUI](https://github.com/iams83/IamdUI), both under the same licence.
 - This fork: the same licence, see [LICENSE](LICENSE). What changed is listed in [CHANGES.md](CHANGES.md),
   bundled third-party code in [NOTICE](NOTICE).

@@ -89,7 +89,9 @@ final public class MechanicSounds
         switch (sound)
         {
             case INSERT:
-                return mix(0.50, thump(random, 0.00, 0.11, 140, 0.9), thump(random, 0.16, 0.07, 220, 0.5));
+                // A cassette settling in the well: two soft, dull clicks of plastic. It used to be two knocks
+                // with a falling tone, which sounded like a signal and got on the nerves.
+                return mix(0.55, clunk(random, 0.00, 0.030, 0.9), clunk(random, 0.075, 0.018, 0.45));
             case EJECT:
                 return mix(0.46, thump(random, 0.00, 0.06, 260, 0.6), thump(random, 0.09, 0.16, 110, 1.0), rattle(random, 0.12, 0.30));
             case AUTO_STOP:
@@ -116,6 +118,30 @@ final public class MechanicSounds
             double click = lowpass * Math.exp(-t / 0.006);
 
             samples[i] = level * (0.8 * tone + 0.6 * click);
+        }
+
+        return samples;
+    }
+
+    /**
+     * A soft click of plastic on plastic: muffled noise without any tone, that swells within two milliseconds
+     * and dies away within a few hundredths of a second.
+     */
+    static private double[] clunk(Random random, double start, double decay, double level)
+    {
+        double[] samples = new double[(int) ((start + 6 * decay + 0.01) * RATE)];
+        int first = (int) (start * RATE);
+        double lowpass = 0, lowpass2 = 0;
+
+        for (int i = first; i < samples.length; i ++)
+        {
+            double t = 1. * (i - first) / RATE;
+
+            // two low-passes in a row, around 700 Hz: dull, nothing sharp is left
+            lowpass += 0.10 * (random.nextGaussian() - lowpass);
+            lowpass2 += 0.10 * (lowpass - lowpass2);
+
+            samples[i] = level * 3.2 * lowpass2 * Math.min(1, t / 0.002) * Math.exp(-t / decay);
         }
 
         return samples;

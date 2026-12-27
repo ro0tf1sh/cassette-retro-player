@@ -356,13 +356,39 @@ public class DeckPanel extends JComponent
 
     // ---------------------------------------------------------------- painting
 
+    private java.awt.image.BufferedImage frame = null;
+
+    /**
+     * The panel is made in a picture in memory and then copied to the screen. Painted straight to the screen,
+     * every smoothed shape (the faces of the meters above all) went to the display server as a mask of its
+     * own, 30 times a second: measured, that was most of the processor time of a running tape.
+     */
     @Override
     protected void paintComponent(Graphics g)
     {
-        Graphics2D g2 = (Graphics2D) g.create();
+        int width = this.getWidth(), height = this.getHeight();
+
+        if (width <= 0 || height <= 0)
+            return;
+
+        // as sharp as the screen: on a display with scaling the picture has that many more pixels
+        java.awt.GraphicsConfiguration configuration = ((Graphics2D) g).getDeviceConfiguration();
+        double pixels = configuration == null ? 1 : Math.max(1, configuration.getDefaultTransform().getScaleX());
+        int frameWidth = (int) Math.ceil(width * pixels), frameHeight = (int) Math.ceil(height * pixels);
+        java.awt.Rectangle asked = g.getClipBounds();
+
+        if (this.frame == null || this.frame.getWidth() != frameWidth || this.frame.getHeight() != frameHeight)
+        {
+            this.frame = new java.awt.image.BufferedImage(frameWidth, frameHeight, java.awt.image.BufferedImage.TYPE_INT_RGB);
+            asked = null;
+        }
+
+        Graphics2D g2 = this.frame.createGraphics();
 
         try
         {
+            g2.scale(pixels, pixels);
+            g2.setClip(asked != null ? asked : new java.awt.Rectangle(0, 0, width, height));
             g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
             g2.setRenderingHint(RenderingHints.KEY_TEXT_ANTIALIASING, RenderingHints.VALUE_TEXT_ANTIALIAS_ON);
             g2.setRenderingHint(RenderingHints.KEY_STROKE_CONTROL, RenderingHints.VALUE_STROKE_PURE);
@@ -382,8 +408,6 @@ public class DeckPanel extends JComponent
             g2.scale(this.scale, this.scale);
 
             // Only the moving part was asked for: the keys and their places stay as they are
-            java.awt.Rectangle asked = g.getClipBounds();
-
             this.partial = asked != null && asked.width < this.getWidth() && this.getFastRegion().contains(asked);
 
             if (!this.partial)
@@ -413,6 +437,8 @@ public class DeckPanel extends JComponent
         {
             g2.dispose();
         }
+
+        g.drawImage(this.frame, 0, 0, width, height, null);
     }
 
     static private Font font(int size, boolean bold)

@@ -45,6 +45,8 @@ This fork starts from the last published source of the original
 - The mechanism noises are much quieter (35 percent of before) and their level can be set.
 - A running tape needed a whole processor core for painting. The background is rendered once per window
   size, and while the tape runs only the reels, the tape window, the counter and the meters are painted again.
+  The front panel is made in memory and copied to the screen instead of being painted straight onto it.
+- Putting a cassette into the deck sounds like two soft clicks, no longer like a signal.
 
 ## Removed
 

@@ -242,6 +242,9 @@ public class AudioPlayer
                     if (this.gain != 1f)
                         Loudness.apply(output.getBuffer(), output.getBufferLength(), this.gain);
 
+                    // Fork: the tape sound of the player itself, if it is switched on
+                    TapeStage.process(output.getBuffer(), output.getBufferLength(), Math.max(1, output.getChannelCount()), output.getSampleFrequency());
+
                     // Fork: level for the meters of the deck
                     LevelMeter.feed(output.getBuffer(), output.getBufferLength(), Math.max(1, output.getChannelCount()));
                     out.write(output.getBuffer(), 0, output.getBufferLength());

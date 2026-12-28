@@ -18,4 +18,12 @@ correction of this fork (see the head of the file). It replaces the compiled cla
 libs/ contains the libraries the original ships with: JLayer, MP3SPI, Tritonus share, JOrbis, JOgg,
 VorbisSPI, JSpeex, Jaudiotagger, FileDrop and the Commons Logging API. Each stays under its own licence.
 
+The package for Windows that packaging/build-windows.sh builds contains, unchanged and each under its own
+licence, a Java runtime (runtime/, licences in runtime/legal), FFmpeg under the GNU Lesser General Public
+License version 3 (ffmpeg/, see ffmpeg/README.txt for its source) and a starter made with Launch4j
+(doc/LICENSE-launch4j.txt). The player starts ffmpeg as a program of its own and is not linked with it.
+
+The tape sound (src/iamd/cassetteplayer/audio/TapeStage.java) is written for this fork. Its model of the
+magnetisation follows D. C. Jiles and D. L. Atherton, "Theory of ferromagnetic hysteresis", 1986.
+
 The pictures in docs/ show made-up cassettes and tracks.

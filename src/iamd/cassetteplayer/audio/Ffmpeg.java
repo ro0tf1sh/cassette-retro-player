@@ -24,6 +24,20 @@ final public class Ffmpeg
         if (configured != null)
             return new File(configured).canExecute() ? configured : null;
 
+        // an ffmpeg that came with the player (the Windows package brings one) is the one it was tested with
+        File bundled = getBundledFolder();
+
+        if (bundled != null)
+        {
+            for (String suffix : new String[] { "", ".exe" })
+            {
+                File candidate = new File(bundled, name + suffix);
+
+                if (candidate.isFile() && candidate.canExecute())
+                    return candidate.getPath();
+            }
+        }
+
         String path = System.getenv("PATH");
 
         if (path == null)
@@ -41,6 +55,26 @@ final public class Ffmpeg
         }
 
         return null;
+    }
+
+    /** The folder "ffmpeg" next to the folder that holds the player's jar, or null if the player does not run from a jar. */
+    static private File getBundledFolder()
+    {
+        try
+        {
+            File jar = new File(Ffmpeg.class.getProtectionDomain().getCodeSource().getLocation().toURI());
+
+            if (!jar.isFile())
+                return null;
+
+            File folder = new File(jar.getAbsoluteFile().getParentFile().getParentFile(), "ffmpeg");
+
+            return folder.isDirectory() ? folder : null;
+        }
+        catch (Exception e)
+        {
+            return null;
+        }
     }
 
     static private synchronized void search()

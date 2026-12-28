@@ -75,6 +75,11 @@ final class TextsGerman
         m.put("The player works without it", "Der Player läuft auch ohne sie");
         m.put("Other place: start with -Dcassette.tapemachine=<folder>", "Anderer Ort: mit -Dcassette.tapemachine=<Ordner> starten");
         m.put("Tape machine: working ...", "Bandmaschine: arbeitet ...");
+        m.put("Tape sound on: the music saturates, loses the top of the treble, wavers a little and hisses, as from a cassette", "Bandklang an: die Musik sättigt, verliert die obersten Höhen, schwankt ein wenig und rauscht, wie von einer Kassette");
+        m.put("Tape sound off: the music saturates, loses the top of the treble, wavers a little and hisses, as from a cassette", "Bandklang aus: an lässt die Musik sättigen, die obersten Höhen verlieren, ein wenig schwanken und rauschen, wie von einer Kassette");
+        m.put("Built into the player", "In den Player eingebaut");
+        m.put("(off) Tape: the settings file of an external tape machine", "(aus) Band: die Einstellungsdatei einer äußeren Bandmaschine");
+        m.put("There is none here", "Hier gibt es keine");
         m.put("band-an did not switch the tape machine on (exit code %d)", "band-an hat die Bandmaschine nicht eingeschaltet (Rückgabewert %d)");
         m.put("band-aus did not switch the tape machine off (exit code %d)", "band-aus hat die Bandmaschine nicht ausgeschaltet (Rückgabewert %d)");
         m.put("band-an reported a problem (exit code %d)", "band-an meldet ein Problem (Rückgabewert %d)");

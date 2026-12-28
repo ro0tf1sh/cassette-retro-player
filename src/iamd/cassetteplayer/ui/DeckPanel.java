@@ -309,7 +309,7 @@ public class DeckPanel extends JComponent
 
         TapeMachine.State machine = this.tapeMachine.getState();
 
-        state.append('|').append(machine).append(this.tapeMachine.getLastError()).append(this.tapeMachine.hasSettings());
+        state.append('|').append(machine).append(this.tapeMachine.getLastError()).append(this.tapeMachine.hasSettings()).append(this.settings.isTapeStage());
 
         if (machine == TapeMachine.State.BUSY)
             state.append(System.nanoTime() / 300_000_000L % 2);
@@ -1237,11 +1237,84 @@ public class DeckPanel extends JComponent
         }
     }
 
+    /**
+     * Second row where there is no external tape machine: the same keys switch the tape sound of the player
+     * itself (TapeStage). It changes within the sound that is playing, nothing restarts.
+     */
+    private void paintTapeStage(Graphics2D g2, double x, double y)
+    {
+        final boolean on = this.settings.isTapeStage();
+
+        label(g2, "TAPE MACHINE", x, y + 9);
+
+        key(g2, x, y + 13, 70, 22, on ? "ON" : "OFF", on, true,
+                "Tape sound " + (on ? "on" : "off") + ": the music saturates, loses the top of the treble, wavers a little and hisses, as from a cassette. Built into the player", new Runnable()
+        {
+            @Override
+            public void run()
+            {
+                settings.setTapeStage(!on);
+                fireSettingsChanged();
+            }
+        });
+
+        lamp(g2, x + 76, y + 20, GREEN, on);
+
+        label(g2, "TAPE", x + 100, y + 9);
+
+        String[] names = { "CONF", "I", "II", "IV" };
+        String[] tips = {
+                "(off) Tape: the settings file of an external tape machine. There is none here",
+                "Tape type I, normal: warm, saturates early, soft treble",
+                "Tape type II, chrome: clearer, less saturation",
+                "Tape type IV, metal: clearest, least saturation" };
+        // without a choice the tape is type I
+        final DeckSettings.TapeType chosen = this.settings.getTapeType() == DeckSettings.TapeType.CONF ? DeckSettings.TapeType.I : this.settings.getTapeType();
+        double left = x + 100;
+
+        for (final DeckSettings.TapeType type : DeckSettings.TapeType.values())
+        {
+            double width = type == DeckSettings.TapeType.CONF ? 46 : 32;
+
+            key(g2, left, y + 13, width, 22, names[type.ordinal()], on && chosen == type, on && type != DeckSettings.TapeType.CONF, tips[type.ordinal()], new Runnable()
+            {
+                @Override
+                public void run()
+                {
+                    settings.setTapeType(type);
+                    fireSettingsChanged();
+                }
+            });
+
+            left += width + 2;
+        }
+
+        label(g2, "DOLBY NR", x + 256, y + 9);
+
+        key(g2, x + 256, y + 13, 50, 22, this.settings.isDolby() ? "ON" : "OFF", this.settings.isDolby() && on, on,
+                "Noise reduction: on takes the hiss of the tape away, off lets it hiss", new Runnable()
+        {
+            @Override
+            public void run()
+            {
+                settings.setDolby(!settings.isDolby());
+                fireSettingsChanged();
+            }
+        });
+    }
+
     /** Second row: the tape machine, a program of its own that this deck only switches. */
     private void paintTapeMachine(Graphics2D g2, double x, double y)
     {
         final TapeMachine.State state = this.tapeMachine.getState();
         boolean available = state != TapeMachine.State.MISSING;
+
+        if (!available)
+        {
+            paintTapeStage(g2, x, y);
+            return;
+        }
+
         boolean idle = state == TapeMachine.State.ON || state == TapeMachine.State.OFF;
         boolean blink = (System.nanoTime() / 300_000_000L) % 2 == 0;
 

@@ -14,6 +14,11 @@ This fork starts from the last published source of the original
   REC chooses: PC, MIC, P+M (0.67).
 - Blank cassettes: a right click on the shelf puts an empty C46, C60, C90 or C120 there, to record on
   without having a music file first (0.67).
+- Tape sound built into the player, a model of a cassette deck: saturation with hysteresis, treble that
+  saturates first, head bump, wow and flutter, hiss that rises with the music, dropouts, crosstalk, noise
+  reduction, tape types I, II and IV. On the keys TAPE MACHINE, TAPE and DOLBY NR, on by default (0.68).
+- A setup program for Windows that brings a Java runtime and FFmpeg along, and recording from the sound
+  inputs of Windows (0.68).
 - The same loudness from track to track (EBU R 128, measured once per file in the background).
 - Search across all cassettes.
 - Media keys and desktop media applet through MPRIS.

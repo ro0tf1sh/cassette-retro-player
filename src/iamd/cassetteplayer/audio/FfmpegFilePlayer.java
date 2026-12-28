@@ -267,6 +267,7 @@ public class FfmpegFilePlayer implements TrackPlayer
                         if (level[0] != 1f)
                             Loudness.apply(buffer, read, level[0]);
 
+                        TapeStage.process(buffer, read, CHANNELS, sampleRate);
                         LevelMeter.feed(buffer, read, CHANNELS);
                         output.write(buffer, 0, read);
                         frame ++;

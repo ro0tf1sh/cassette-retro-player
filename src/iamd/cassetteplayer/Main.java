@@ -57,7 +57,7 @@ import net.iharder.dnd.FileDrop;
 public class Main
 {
 	// Fork: the fork counts its own versions. The original it started from is 0.1.2.
-	private static final String VERSION = "0.67";
+	private static final String VERSION = "0.68";
 
 
     /** Fork: a take has ended. Puts the file on the cassette as the last track of the side it was recorded on. */
@@ -147,6 +147,7 @@ public class Main
         main.playerButtonWidget.setClickEnabled(main.deckSettings.isSounds());
         Loudness.setEnabled(main.deckSettings.isLevelling());
         main.recorder.setSource(main.deckSettings.getRecordSource());
+        applyTapeStage(main);
 
         /** Frame the track search winds to, -1 while nobody searches. */
         final int[] searchTarget = { -1 };
@@ -788,6 +789,7 @@ public class Main
                 main.playerButtonWidget.setClickEnabled(main.deckSettings.isSounds());
                 Loudness.setEnabled(main.deckSettings.isLevelling());
                 main.recorder.setSource(main.deckSettings.getRecordSource());
+                applyTapeStage(main);
 
                 // only when levelling was just switched on: this walks through every file of the library,
                 // and it used to do so at every key of the deck
@@ -927,6 +929,26 @@ public class Main
         }
 
         Loudness.request(files, first != null);
+    }
+
+    /**
+     * Fork: hands the keys of the deck to the tape sound of the player itself. It works only where there is
+     * no external tape machine, so that nobody hears two tapes in a row. Without a choice of tape it is type I.
+     */
+    static public void applyTapeStage(MainWindow main)
+    {
+        iamd.cassetteplayer.model.DeckSettings settings = main.deckSettings;
+        iamd.cassetteplayer.audio.TapeStage.Tape tape;
+
+        switch (settings.getTapeType())
+        {
+            case II: tape = iamd.cassetteplayer.audio.TapeStage.Tape.II; break;
+            case IV: tape = iamd.cassetteplayer.audio.TapeStage.Tape.IV; break;
+            default: tape = iamd.cassetteplayer.audio.TapeStage.Tape.I; break;
+        }
+
+        iamd.cassetteplayer.audio.TapeStage.configure(
+                main.tapeMachine.getState() == iamd.cassetteplayer.audio.TapeMachine.State.MISSING && settings.isTapeStage(), tape, settings.isDolby());
     }
 
     /** Fork: the menu that puts a blank cassette of one of the usual lengths on the shelf. */

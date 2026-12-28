@@ -208,6 +208,145 @@ final public class Recorder
         return source;
     }
 
+    /** A sound input of Windows: the name it shows, and the name that never changes and has no special characters. */
+    static final public class WindowsInput
+    {
+        final public String name, address;
+
+        WindowsInput(String name, String address)
+        {
+            this.name = name;
+            this.address = address;
+        }
+
+        /** True for an input that carries what the computer is playing. Sound cards name it in these ways. */
+        public boolean isLoopback()
+        {
+            return this.name.toLowerCase(java.util.Locale.ROOT).matches(".*(stereo ?mix|stereomischpult|stereomix|what u hear|wave out|wave-out|loopback|mixage st.r.o|mezcla est.reo).*");
+        }
+    }
+
+    /**
+     * Reads the sound inputs from what "ffmpeg -list_devices true -f dshow -i dummy" prints: a line with the
+     * name in quotes and "(audio)", followed by a line with the alternative name.
+     */
+    static public List<WindowsInput> parseWindowsInputs(String listing)
+    {
+        List<WindowsInput> inputs = new ArrayList<WindowsInput>();
+        String name = null;
+
+        for (String line : listing.split("\\R"))
+        {
+            int first = line.indexOf('"'), last = line.lastIndexOf('"');
+
+            if (first < 0 || last <= first)
+                continue;
+
+            String quoted = line.substring(first + 1, last);
+
+            if (line.contains("Alternative name"))
+            {
+                if (name != null)
+                    inputs.add(new WindowsInput(name, quoted));
+
+                name = null;
+            }
+            else
+            {
+                // a device without an alternative name is addressed by the name it shows
+                if (name != null)
+                    inputs.add(new WindowsInput(name, name));
+
+                name = line.substring(last + 1).contains("(audio)") ? quoted : null;
+            }
+        }
+
+        if (name != null)
+            inputs.add(new WindowsInput(name, name));
+
+        return inputs;
+    }
+
+    static private List<WindowsInput> findWindowsInputs() throws IOException
+    {
+        // ffmpeg prints the list as messages and ends with an error, because "dummy" is no device: both are meant
+        Process process = new ProcessBuilder(Ffmpeg.getFfmpeg(), "-hide_banner", "-list_devices", "true", "-f", "dshow", "-i", "dummy")
+                .redirectInput(ProcessBuilder.Redirect.from(new File(nullDevice())))
+                .redirectErrorStream(true)
+                .start();
+
+        try (InputStream is = process.getInputStream())
+        {
+            java.io.ByteArrayOutputStream output = new java.io.ByteArrayOutputStream();
+
+            is.transferTo(output);
+
+            if (!process.waitFor(10, TimeUnit.SECONDS))
+                throw new IOException("ffmpeg did not list the sound inputs within 10 s.");
+
+            return parseWindowsInputs(new String(output.toByteArray(), StandardCharsets.UTF_8));
+        }
+        catch (InterruptedException e)
+        {
+            Thread.currentThread().interrupt();
+            throw new IOException(e);
+        }
+        finally
+        {
+            process.destroyForcibly();
+        }
+    }
+
+    static private String nullDevice()
+    {
+        return new File("/dev/null").exists() ? "/dev/null" : "NUL";
+    }
+
+    /**
+     * Windows has no sound server that hands out what the computer is playing. A take comes from the sound
+     * inputs: the microphone or line input, and for the sound of the computer an input like "Stereo Mix",
+     * which some sound cards offer.
+     */
+    static private Input getWindowsInput(Source source, String named) throws IOException
+    {
+        Input input = new Input();
+
+        if (!named.isEmpty())
+        {
+            input.add(Arrays.asList("-f", "dshow", "-i", "audio=" + named));
+            input.name = "LINE";
+
+            return input;
+        }
+
+        WindowsInput computer = null, microphone = null;
+
+        for (WindowsInput candidate : findWindowsInputs())
+        {
+            if (candidate.isLoopback())
+                computer = computer == null ? candidate : computer;
+            else
+                microphone = microphone == null ? candidate : microphone;
+        }
+
+        if (source != Source.MICROPHONE && computer == null)
+            throw new IOException("Windows offers no sound input here that carries what the computer is playing (some sound cards have one, named \"Stereo Mix\"). "
+                    + "Press the key next to REC to record from the microphone or line input instead.");
+
+        if (source != Source.COMPUTER && microphone == null)
+            throw new IOException("The computer has no microphone or other sound input.");
+
+        if (source != Source.MICROPHONE)
+            input.add(Arrays.asList("-f", "dshow", "-i", "audio=" + computer.address));
+
+        if (source != Source.COMPUTER)
+            input.add(Arrays.asList("-f", "dshow", "-i", "audio=" + microphone.address));
+
+        input.name = source == Source.BOTH ? "PC+MIC" : source == Source.MICROPHONE ? "MIC" : "MONITOR";
+
+        return input;
+    }
+
     static private Input getInput(Source source) throws IOException
     {
         Input input = new Input();
@@ -229,9 +368,8 @@ final public class Recorder
             return input;
         }
 
-        // A take comes from the sound server of a Linux desktop (PulseAudio or PipeWire), Windows has none
         if (System.getProperty("os.name", "").startsWith("Windows"))
-            throw new IOException("Recording is not available on Windows. It needs the sound server of a Linux desktop.");
+            return getWindowsInput(source, property("cassette.record.source"));
 
         String named = property("cassette.record.source");
 

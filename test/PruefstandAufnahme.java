@@ -215,7 +215,20 @@ public class PruefstandAufnahme
         pruefe("am Ende: " + dateien(ablage).size() + " Dateien, alle .flac, kein ffmpeg uebrig", dateien(ablage).stream().allMatch(f -> f.getName().endsWith(".flac")) && ffmpegReste() == 0);
         auf(() -> { b[0] = male(); }); ImageIO.write(b[0], "png", new File(bilder, "aufnahme-fertig.png"));
 
-        // Auf Windows gibt es die Aufnahme nicht: klare Meldung statt eines Fehlers aus einem fehlenden Programm
+        // Windows nimmt von den Toneingaengen auf, die ffmpeg dort auflistet
+        java.util.List<Recorder.WindowsInput> eingaenge = Recorder.parseWindowsInputs(
+                "[in#0 @ 0000026bbfb15cc0] Could not enumerate video devices (or none found).\n"
+                + "[in#0 @ 0000026bbfb15cc0] \"Line In (High Definition Audio Device)\" (audio)\r\n"
+                + "[in#0 @ 0000026bbfb15cc0]   Alternative name \"@device_cm_{33D9A762}\\wave_{3FCDFE55}\"\r\n"
+                + "[dshow @ 1] \"USB Camera\" (video)\n[dshow @ 1]   Alternative name \"@device_pnp_x\"\n"
+                + "[dshow @ 1] \"Stereomix (Realtek(R) Audio)\" (audio)\n[dshow @ 1]   Alternative name \"@device_cm_{33D9A762}\\wave_{AAAA}\"\n"
+                + "[dshow @ 1] \"Mikrofon (USB \"Pro\")\" (audio)\nError opening input file dummy.\n");
+        pruefe("Windows: drei Toneingaenge aus der Liste von ffmpeg gelesen, die Kamera nicht (" + eingaenge.size() + ")", eingaenge.size() == 3
+                && eingaenge.get(0).name.equals("Line In (High Definition Audio Device)") && eingaenge.get(0).address.equals("@device_cm_{33D9A762}\\wave_{3FCDFE55}") && !eingaenge.get(0).isLoopback()
+                && eingaenge.get(1).isLoopback() && eingaenge.get(1).address.endsWith("wave_{AAAA}")
+                && eingaenge.get(2).name.equals("Mikrofon (USB \"Pro\")") && eingaenge.get(2).address.equals(eingaenge.get(2).name) && !eingaenge.get(2).isLoopback());
+
+        // Ohne Eingang fuer den Rechnerton: klare Meldung statt eines Fehlers aus einem fehlenden Programm
         String system = System.getProperty("os.name");
         System.clearProperty("cassette.record.input");
         System.setProperty("os.name", "Windows 11");
@@ -223,7 +236,7 @@ public class PruefstandAufnahme
         try { new iamd.cassetteplayer.audio.Recorder().start(new File(ablage, "windows.flac"), null, null); }
         catch (java.io.IOException e) { meldung = e.getMessage(); }
         finally { System.setProperty("os.name", system); if (ton != null) System.setProperty("cassette.record.input", ton); }
-        pruefe("Windows: Aufnahme sagt klar, dass es sie dort nicht gibt: " + meldung, meldung != null && meldung.startsWith("Recording is not available on Windows"));
+        pruefe("Windows ohne Eingang fuer den Rechnerton: klare Meldung: " + meldung, meldung != null && meldung.startsWith("Windows offers no sound input here that carries what the computer is playing"));
         pruefe("Windows: keine Datei angelegt", !new File(ablage, "windows.flac").exists() && !new File(ablage, "windows.flac.part").exists());
 
         System.out.println("Ergebnis: " + ok + " ok, " + fehler + " Fehler");

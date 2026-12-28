@@ -35,6 +35,7 @@ public class DeckSettings
     private boolean dolby = preferences.getBoolean("dolby", true);
     private boolean levelling = preferences.getBoolean("levelling", true);
     private boolean memoryStop = preferences.getBoolean("memoryStop", false);
+    private boolean tapeStage = preferences.getBoolean("tapeStage", true);
     // "recordMicrophone" is what versions up to 0.66.1 stored, when a take had only two sources
     private iamd.cassetteplayer.audio.Recorder.Source recordSource = read(iamd.cassetteplayer.audio.Recorder.Source.class, "recordSource",
             preferences.getBoolean("recordMicrophone", false) ? iamd.cassetteplayer.audio.Recorder.Source.MICROPHONE : iamd.cassetteplayer.audio.Recorder.Source.COMPUTER);
@@ -59,6 +60,8 @@ public class DeckSettings
     public boolean isLevelling()        { return this.levelling; }
     /** Rewinding stops where the counter reads 000. */
     public boolean isMemoryStop()       { return this.memoryStop; }
+    /** The tape sound of the player itself, used where there is no external tape machine. */
+    public boolean isTapeStage()        { return this.tapeStage; }
     /** What a take records: what the computer plays, the microphone, or both. */
     public iamd.cassetteplayer.audio.Recorder.Source getRecordSource() { return this.recordSource; }
 
@@ -66,6 +69,12 @@ public class DeckSettings
     {
         this.levelling = levelling;
         this.preferences.putBoolean("levelling", levelling);
+    }
+
+    public void setTapeStage(boolean tapeStage)
+    {
+        this.tapeStage = tapeStage;
+        this.preferences.putBoolean("tapeStage", tapeStage);
     }
 
     public void setMemoryStop(boolean memoryStop)

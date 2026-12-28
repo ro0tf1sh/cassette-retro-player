@@ -15,6 +15,63 @@ import iamd.cassetteplayer.ui.CassetteLibraryWidget;
 public class Pruefstand
 {
     static int ok = 0, fehler = 0;
+    // ---- Messwerkzeug fuer die Bandstufe: Toene als Stereo-Samples, Pegel eines Tons, Effektivwert, Tonhoehenschwankung
+    static short[] ton(double hertz, double hoehe, double sekunden, int fs, int kanaele)
+    {
+        short[] p = new short[(int) (sekunden * fs) * kanaele];
+        for (int i = 0; i < p.length / kanaele; i ++) for (int c = 0; c < kanaele; c ++) p[i * kanaele + c] = (short) Math.round(32767 * hoehe * Math.sin(2 * Math.PI * hertz * i / fs));
+        return p;
+    }
+    /** Pegel des Tons dieser Frequenz in dB unter Vollaussteuerung, linker Kanal, zweite Haelfte. Gemittelt ueber kurze
+     *  Fenster (2048 Samples), damit die gewollte Tonhoehenschwankung den Ton nicht aus dem Messfenster schiebt. */
+    static double tonDb(short[] p, int kanaele, double hertz, int fs)
+    {
+        int alle = p.length / kanaele, n = 2048, fenster = 0; double leistung = 0;
+        for (int ab = alle / 2; ab + n <= alle; ab += n / 2, fenster ++)
+        {
+            double re = 0, im = 0;
+            for (int i = 0; i < n; i ++)
+            {
+                double s = p[(ab + i) * kanaele] / 32768.0, w = 0.5 - 0.5 * Math.cos(2 * Math.PI * i / n);
+                re += s * w * Math.cos(2 * Math.PI * hertz * i / fs); im += s * w * Math.sin(2 * Math.PI * hertz * i / fs);
+            }
+            leistung += 16 * (re * re + im * im) / ((double) n * n);
+        }
+        return 10 * Math.log10(Math.max(1e-18, leistung / Math.max(1, fenster)));
+    }
+    /** Pegel eines einzelnen Tons ueber seinen Effektivwert (zweite Haelfte, alle Kanaele), in dB unter Vollaussteuerung als Spitze. */
+    static double spitzeDb(short[] p) { return effektivDb(p, p.length / 2) + 3.0103; }
+    static double effektivDb(short[] p, int ab)
+    {
+        double q = 0; for (int i = ab; i < p.length; i ++) q += (p[i] / 32768.0) * (p[i] / 32768.0);
+        return 10 * Math.log10(Math.max(1e-12, q / (p.length - ab)));
+    }
+    /** Groesste Abweichung der Tonhoehe vom Soll, als Teil von 1 (0.001 = 0,1 %), ab 0,3 s, linker Kanal. */
+    static double schwankung(short[] p, int kanaele, double hertz, int fs)
+    {
+        int block = fs / 100, bloecke = p.length / kanaele / block;
+        double vor = 0, summe = 0, groesste = 0; java.util.ArrayList<Double> f = new java.util.ArrayList<>();
+        for (int b = 0; b < bloecke; b ++)
+        {
+            double re = 0, im = 0;
+            for (int i = 0; i < block; i ++) { int k = b * block + i; double s = p[k * kanaele] / 32768.0; re += s * Math.cos(2 * Math.PI * hertz * k / fs); im -= s * Math.sin(2 * Math.PI * hertz * k / fs); }
+            double phase = Math.atan2(im, re), d = phase - vor; vor = phase;
+            while (d > Math.PI) d -= 2 * Math.PI; while (d < -Math.PI) d += 2 * Math.PI;
+            if (b >= 30) f.add(d / (2 * Math.PI) * 100 / hertz);
+        }
+        for (double d : f) summe += d; double mitte = summe / f.size();
+        for (double d : f) groesste = Math.max(groesste, Math.abs(d - mitte));
+        return groesste;
+    }
+    static short[] durchsBand(short[] ein, int kanaele, int fs, iamd.cassetteplayer.audio.TapeStage.Tape band, boolean dolby)
+    {
+        iamd.cassetteplayer.audio.TapeStage.configure(true, band, dolby); iamd.cassetteplayer.audio.TapeStage.reset();
+        short[] p = ein.clone();
+        // in Stuecken wie beim Abspielen, nicht in einem Zug
+        for (int ab = 0; ab < p.length; ab += 2304) { short[] s = java.util.Arrays.copyOfRange(p, ab, Math.min(p.length, ab + 2304)); iamd.cassetteplayer.audio.TapeStage.process(s, s.length, kanaele, fs); System.arraycopy(s, 0, p, ab, s.length); }
+        return p;
+    }
+
     static void pruefe(String was, boolean bedingung) { if (bedingung) ok ++; else fehler ++; System.out.println((bedingung ? "ok     " : "FEHLER ") + was); }
 
     static void bild(CassetteLibraryWidget w, File ziel) throws Exception
@@ -122,6 +179,80 @@ public class Pruefstand
                 && Math.abs(lib4.getCassettes()[0].getCassetteSide(iamd.cassetteplayer.Cassette.Side.A).getDurationSeconds() - lib3.getCassettes()[0].getCassetteSide(iamd.cassetteplayer.Cassette.Side.A).getDurationSeconds()) < 0.001);
         boolean falsch = false; try { iamd.cassetteplayer.Cassette.createBlank(new CassettePlayerDataModel(), 0); } catch (IllegalArgumentException e) { falsch = true; }
         pruefe("eine Leerkassette ohne Laenge wird abgelehnt", falsch);
+        // --- Eingebaute Bandstufe: gemessen an Testtoenen, ohne Tonausgabe
+        {
+            final int fs = 48000;
+            iamd.cassetteplayer.audio.TapeStage.Tape I = iamd.cassetteplayer.audio.TapeStage.Tape.I, II = iamd.cassetteplayer.audio.TapeStage.Tape.II, IV = iamd.cassetteplayer.audio.TapeStage.Tape.IV;
+            short[] leise = ton(1000, 0.1, 2, fs, 2), laut = ton(1000, 0.9, 2, fs, 2), hoch = ton(15000, 0.1, 2, fs, 2), tief = ton(90, 0.1, 3, fs, 2), still = new short[4 * fs], pruefton = ton(3000, 0.3, 4, fs, 2);
+
+            iamd.cassetteplayer.audio.TapeStage.configure(false, I, true); iamd.cassetteplayer.audio.TapeStage.reset();
+            short[] aus = laut.clone(); iamd.cassetteplayer.audio.TapeStage.process(aus, aus.length, 2, fs);
+            pruefe("Bandstufe aus: der Ton bleibt Bit fuer Bit gleich", java.util.Arrays.equals(aus, laut));
+
+            double l1 = spitzeDb(durchsBand(leise, 2, fs, I, true));
+            pruefe(String.format("Bandstufe, leiser Ton 1 kHz bei -20 dB: kommt mit %.2f dB heraus (unveraendert laut)", l1), Math.abs(l1 + 20) < 0.5);
+
+            double[] druck = new double[3], klirr = new double[3], hoehen = new double[3], rausch = new double[3], gleichlauf = new double[3]; int k = 0;
+            for (iamd.cassetteplayer.audio.TapeStage.Tape band : new iamd.cassetteplayer.audio.TapeStage.Tape[] { I, II, IV })
+            {
+                short[] durch = durchsBand(laut, 2, fs, band, true);
+                druck[k] = tonDb(durch, 2, 1000, fs) - tonDb(laut, 2, 1000, fs); klirr[k] = tonDb(durch, 2, 3000, fs) - tonDb(durch, 2, 1000, fs);
+                hoehen[k] = spitzeDb(durchsBand(hoch, 2, fs, band, true)) + 20;
+                rausch[k] = effektivDb(durchsBand(still, 2, fs, band, false), fs);
+                gleichlauf[k] = schwankung(durchsBand(pruefton, 2, fs, band, true), 2, 3000, fs); k ++;
+            }
+            double[] hoehenDruck = new double[3]; short[] hochLaut = ton(8000, 0.7, 2, fs, 2), hochLeise = ton(8000, 0.07, 2, fs, 2); k = 0;
+            for (iamd.cassetteplayer.audio.TapeStage.Tape band : new iamd.cassetteplayer.audio.TapeStage.Tape[] { I, II, IV })
+            { hoehenDruck[k ++] = (tonDb(durchsBand(hochLaut, 2, fs, band, true), 2, 8000, fs) - tonDb(hochLaut, 2, 8000, fs)) - (tonDb(durchsBand(hochLeise, 2, fs, band, true), 2, 8000, fs) - tonDb(hochLeise, 2, 8000, fs)); }
+            pruefe(String.format("Bandstufe, lauter Ton 1 kHz: Saettigung drueckt die Spitze um %.1f / %.1f / %.1f dB (I / II / IV)", druck[0], druck[1], druck[2]), druck[0] < druck[1] && druck[1] < druck[2] && druck[0] > -2 && druck[2] < 0.5);
+            pruefe(String.format("Bandstufe, lauter Ton 8 kHz: Hoehen saettigen viel frueher, gedrueckt um %.1f / %.1f / %.1f dB (I / II / IV)", hoehenDruck[0], hoehenDruck[1], hoehenDruck[2]),
+                    hoehenDruck[0] < druck[0] - 2 && hoehenDruck[0] < hoehenDruck[1] - 0.5 && hoehenDruck[1] < hoehenDruck[2] - 0.3 && hoehenDruck[0] > -12);
+            pruefe(String.format("Bandstufe, lauter Ton: dritte Oberwelle bei %.1f / %.1f / %.1f dB unter dem Ton, Sorte I verzerrt am meisten", klirr[0], klirr[1], klirr[2]), klirr[0] > klirr[1] + 2 && klirr[1] > klirr[2] + 2 && klirr[0] < -15 && klirr[0] > -40);
+            pruefe(String.format("Bandstufe, 15 kHz: %.1f / %.1f / %.1f dB, Sorte I verliert die meisten Hoehen", hoehen[0], hoehen[1], hoehen[2]), hoehen[0] < hoehen[1] - 0.8 && hoehen[1] < hoehen[2] - 0.5 && hoehen[0] < -3 && hoehen[2] > -3);
+            double bass = spitzeDb(durchsBand(tief, 2, fs, I, true)) + 20;
+            pruefe(String.format("Bandstufe, 90 Hz: um %.2f dB angehoben (Kopfspiegelresonanz)", bass), bass > 1.0 && bass < 2.0);
+            double mitDolby = effektivDb(durchsBand(still, 2, fs, I, true), fs);
+            double zischen = tonDb(durchsBand(still, 2, fs, I, false), 2, 8000, fs) - tonDb(durchsBand(still, 2, fs, I, true), 2, 8000, fs);
+            pruefe(String.format("Bandstufe, Rauschen bei Stille: %.1f / %.1f / %.1f dB (I / II / IV); Rauschunterdrueckung nimmt bei 8 kHz %.1f dB weg, insgesamt %.1f dB", rausch[0], rausch[1], rausch[2], zischen, rausch[0] - mitDolby),
+                    Math.abs(rausch[0] + 60) < 1.5 && Math.abs(rausch[1] + 63) < 1.5 && Math.abs(rausch[2] + 65) < 1.5 && Math.abs(zischen - 10) < 1 && rausch[0] - mitDolby > 3);
+            short[] brumm = ton(100, 0.9, 3, fs, 2);
+            double atmen = tonDb(durchsBand(brumm, 2, fs, I, false), 2, 8050, fs) - tonDb(durchsBand(new short[brumm.length], 2, fs, I, false), 2, 8050, fs);
+            pruefe(String.format("Bandstufe: das Rauschen steigt mit lauter Musik um %.1f dB (Modulationsrauschen)", atmen), atmen > 6 && atmen < 20);
+            short[] nurLinks = laut.clone(); for (int i = 1; i < nurLinks.length; i += 2) nurLinks[i] = 0;
+            short[] ueber = durchsBand(nurLinks, 2, fs, I, true), rechts = new short[ueber.length]; for (int i = 0; i + 1 < ueber.length; i += 2) rechts[i] = ueber[i + 1];
+            double sprechen = tonDb(rechts, 2, 1000, fs) - tonDb(ueber, 2, 1000, fs);
+            pruefe(String.format("Bandstufe: der linke Kanal ist im rechten mit %.1f dB zu hoeren (Uebersprechen)", sprechen), Math.abs(sprechen + 42) < 2);
+            // Aussetzer: zwei Minuten Dauerton, die Lautstaerke in Stuecken von 10 ms
+            long vorher = System.nanoTime(); short[] lang = durchsBand(ton(1000, 0.3, 120, fs, 2), 2, fs, I, true); double rechenzeit = (System.nanoTime() - vorher) / 1e9;
+            int aussetzer = 0; double tiefster = 0, mittel = 0; boolean drin = false; int stuecke = lang.length / 2 / 480; double[] laute = new double[stuecke];
+            for (int s = 0; s < stuecke; s ++) { double q = 0; for (int i = 0; i < 480; i ++) { double v = lang[(s * 480 + i) * 2] / 32768.0; q += v * v; } laute[s] = 10 * Math.log10(q / 480 + 1e-12); if (s >= 50) mittel += laute[s]; }
+            mittel /= stuecke - 50;
+            for (int s = 50; s < stuecke; s ++) { double d = laute[s] - mittel; tiefster = Math.min(tiefster, d); if (d < -0.5 && !drin) { aussetzer ++; drin = true; } else if (d > -0.2) drin = false; }
+            pruefe(String.format("Bandstufe, Sorte I: in zwei Minuten %d kurze Aussetzer, der tiefste nimmt %.1f dB weg", aussetzer, -tiefster), aussetzer >= 1 && aussetzer <= 12 && tiefster > -3.3);
+            pruefe(String.format("Bandstufe: zwei Minuten Stereo sind in %.1f s gerechnet (%.0f mal schneller als das Abspielen)", rechenzeit, 120 / rechenzeit), 120 / rechenzeit > 8);
+            pruefe(String.format("Bandstufe, Gleichlauf: Tonhoehe schwankt um hoechstens %.3f / %.3f / %.3f %% (I / II / IV)", gleichlauf[0] * 100, gleichlauf[1] * 100, gleichlauf[2] * 100),
+                    gleichlauf[0] > 0.0010 && gleichlauf[0] < 0.0022 && gleichlauf[0] > gleichlauf[2] + 0.0002 && gleichlauf[2] > 0.0006);
+
+            short[] alsShort = durchsBand(laut, 2, fs, II, true);
+            iamd.cassetteplayer.audio.TapeStage.configure(true, II, true); iamd.cassetteplayer.audio.TapeStage.reset();
+            byte[] alsByte = new byte[laut.length * 2]; for (int i = 0; i < laut.length; i ++) { alsByte[2 * i] = (byte) laut[i]; alsByte[2 * i + 1] = (byte) (laut[i] >> 8); }
+            for (int ab = 0; ab < alsByte.length; ab += 4608) { byte[] s = java.util.Arrays.copyOfRange(alsByte, ab, Math.min(alsByte.length, ab + 4608)); iamd.cassetteplayer.audio.TapeStage.process(s, s.length, 2, fs); System.arraycopy(s, 0, alsByte, ab, s.length); }
+            boolean gleichB = true; for (int i = 0; i < laut.length; i ++) gleichB &= alsShort[i] == (short) ((alsByte[2 * i] & 0xff) | (alsByte[2 * i + 1] << 8));
+            pruefe("Bandstufe: beide Tonwege (MP3 und ffmpeg) liefern dasselbe", gleichB);
+
+            double mono = spitzeDb(durchsBand(ton(1000, 0.1, 2, 44100, 1), 1, 44100, I, true));
+            pruefe(String.format("Bandstufe: Mono mit 44,1 kHz geht, 1 kHz bei %.2f dB", mono), Math.abs(mono + 20) < 0.5);
+
+            // Einschalten mitten im Ton: kein Knack, der Ton blendet ueber
+            iamd.cassetteplayer.audio.TapeStage.configure(false, I, true); iamd.cassetteplayer.audio.TapeStage.reset();
+            short[] um = ton(200, 0.5, 1, fs, 2), vorn = java.util.Arrays.copyOfRange(um, 0, fs), hinten = java.util.Arrays.copyOfRange(um, fs, 2 * fs);
+            iamd.cassetteplayer.audio.TapeStage.process(vorn, vorn.length, 2, fs);
+            iamd.cassetteplayer.audio.TapeStage.configure(true, I, true);
+            iamd.cassetteplayer.audio.TapeStage.process(hinten, hinten.length, 2, fs);
+            int sprung = Math.abs(hinten[0] - vorn[vorn.length - 2]), groesster = 0; for (int i = 2; i < hinten.length; i += 2) groesster = Math.max(groesster, Math.abs(hinten[i] - hinten[i - 2]));
+            pruefe("Bandstufe: Einschalten mitten im Ton ohne Knack (groesster Schritt " + Math.max(sprung, groesster) + " von 32768)", java.util.Arrays.equals(vorn, java.util.Arrays.copyOfRange(um, 0, fs)) && Math.max(sprung, groesster) < 700);
+            iamd.cassetteplayer.audio.TapeStage.configure(false, I, true); iamd.cassetteplayer.audio.TapeStage.reset();
+        }
         // Gezogene Dateien: Adressen, wie Dateimanager sie schicken, auch mit nicht maskierten eckigen Klammern
         var gezogen = iamd.cassetteplayer.ui.FileDropZone.parseUriList(
                 "file:///home/x/Musik/Aitch,%20AJ%20-%20TEST%20(feat.%20AJ)%20[eoB_zDaBR88].opus\r\n"

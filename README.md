@@ -95,12 +95,12 @@ The mouse wheel over the cassette changes the volume.
 | FIND | searches artist, title, album and cassette names in all cassettes. Several words narrow the search. `Enter` or a double click winds the tape to the track and plays. |
 | **RECORD** REC | records onto this side as a new track at its end. Pressed again (or Stop) ends the take. The lamp is red while recording, counter, time and reels run along. |
 | PC / MIC / P+M | what REC records: what the computer is playing, the microphone, or both mixed into one take. In a call, PC is the others and P+M is the others and you. |
-| **TAPE MACHINE**, **TAPE**, **DOLBY NR** | remote control for an external tape simulation, see [below](#the-tape-machine-keys). Dark without one. |
+| **TAPE MACHINE**, **TAPE**, **DOLBY NR** | the tape sound: on and off, tape type I, II or IV, noise reduction. See [below](#the-tape-machine-keys). |
 
 ## Requirements
 
-- Linux with PulseAudio or PipeWire. Developed and tested on Debian 13 with KDE Plasma. The original ran on
-  Windows too; this fork has **not** been tested there.
+- Linux with PulseAudio or PipeWire, or Windows 10 or 11 (64 bit). Developed on Debian 13 with KDE Plasma,
+  the packages are tried on Debian 13, Fedora 45 and Windows 11.
 - A JDK, tested with OpenJDK 21.
 - `ffmpeg` and `ffprobe` for everything except plain MP3 playback (other formats, levelling, recording).
 - Optional: `python3` with GLib bindings (`python3-gi`) for the media keys, `pactl` for recording.
@@ -109,25 +109,32 @@ Whatever is missing switches its own feature off; the player still starts.
 
 ## Install
 
-Version 0.67 comes as a package for Debian 13 (trixie) and for Fedora 45, on the
-[releases page](https://github.com/ro0tf1sh/cassette-retro-player/releases). Both bring the Java runtime
-and ffmpeg with them as dependencies and put "Cassette Retro Player" into the menu of the desktop.
+Version 0.68 comes as a package for Debian 13 (trixie) and for Fedora 45 and as a setup program for
+Windows, on the [releases page](https://github.com/ro0tf1sh/cassette-retro-player/releases). All of them
+bring the Java runtime and ffmpeg along and put "Cassette Retro Player" into the menu of the desktop.
 
 Debian and what is built on it:
 
 ```bash
-sudo apt install ./cassette-retro-player_0.67-1_all.deb
+sudo apt install ./cassette-retro-player_0.68-1_all.deb
 ```
 
 Fedora:
 
 ```bash
-sudo dnf install ./cassette-retro-player-0.67-1.fc45.noarch.rpm
+sudo dnf install ./cassette-retro-player-0.68-1.fc45.noarch.rpm
 ```
 
-The packages are built with `packaging/build-deb.sh` and `packaging/build-rpm.sh`. `packaging/build-windows.sh`
-builds a folder for Windows (64 bit) with a Java runtime of its own and a starter exe. Recording needs the
-sound server of a Linux desktop and is not there on Windows.
+Windows 10 or 11 (64 bit): run `cassette-retro-player-0.68-windows-x64-setup.exe`. It installs for you
+alone, asks for no administrator rights, and is removed again under "Apps" in the settings of Windows. The
+file is not signed, so Windows shows "Windows protected your PC" first: "More info", then "Run anyway".
+
+On Windows REC records from a sound input, the microphone or the line input. What the computer itself is
+playing can be recorded only where the sound card offers an input for it ("Stereo Mix"). The media keys of
+the desktop are not there on Windows.
+
+The packages are built with `packaging/build-deb.sh`, `packaging/build-rpm.sh` and
+`packaging/build-windows.sh`. The Windows package holds a Java runtime and FFmpeg (LGPL build), both unchanged.
 
 ## Build and run
 
@@ -177,12 +184,32 @@ from a package, the file is `~/.config/cassette-retro-player/options`.
 | `-Dcassette.mediakeys=off` | do not show the player to the desktop |
 | `-Dcassette.language=en` or `de` | language of menus and tips (default: that of the system; English and German exist) |
 | `-Dcassette.ffmpeg=<path>`, `-Dcassette.ffprobe=<path>` | other ffmpeg binaries |
-| `-Dcassette.tapemachine=<folder>` | see below |
+| `-Dcassette.tapemachine=<folder>` | an external tape simulation, see below |
 
 ### The TAPE MACHINE keys
 
-The keys TAPE MACHINE, TAPE (I, II, IV) and DOLBY NR are a remote control for a tape simulation **that is
-not part of this project**. Without one they stay dark and everything else works.
+The player has a tape sound of its own, a model of a cassette deck. TAPE MACHINE switches it on and off
+within the music that is playing, TAPE chooses the kind of tape and DOLBY NR the noise reduction.
+
+What the model does: the tape saturates, and it remembers where its magnetisation came from (hysteresis).
+Treble is lifted before the tape and lowered after it, as a cassette recorder does, so loud treble is
+squeezed long before loud bass. The head lifts the bass a little around 90 Hz and the treble ends early.
+The tape speed wanders (wow and flutter, each with a regular and a random part). The tape hisses, more
+so under loud music, a short dropout comes now and then, and a little of each channel is heard in the other.
+
+| | Type I (normal) | Type II (chrome) | Type IV (metal) |
+|---|---|---|---|
+| Loud tone at 8 kHz is squeezed by | 2.4 dB | 0.7 dB | 0.1 dB |
+| Third harmonic of a loud tone at 1 kHz | 31 dB below it | 33 dB | 37 dB |
+| Level at 15 kHz | -6.2 dB | -2.8 dB | -1.4 dB |
+| Hiss without noise reduction (RMS, full scale) | -60 dB | -63 dB | -65 dB |
+| Largest deviation of the pitch | 0.19 % | 0.16 % | 0.13 % |
+
+Noise reduction takes 10 dB of the hiss away above 1.5 kHz. Music of ordinary loudness comes out as loud as
+it went in. Switched off, the sound is untouched, bit for bit. These numbers are measured by `test/run.sh`.
+
+The same keys can instead be a remote control for a tape simulation **that is not part of this project**.
+Where one is found, the built-in tape sound stays off, so that the music never passes two tapes.
 
 If you run your own (for example a PipeWire filter chain with a tape plugin), the player expects a folder
 with two executables, `band-an` (on) and `band-aus` (off), and optionally a settings file
@@ -196,7 +223,7 @@ with `-Dcassette.tapemachine=<folder>`. The player never touches the sound syste
 test/run.sh
 ```
 
-About 190 checks without a window and without audible sound, each run in its own temporary home and on its
+About 230 checks without a window and without audible sound, each run in its own temporary home and on its
 own D-Bus session, so nothing of yours is touched. One bench reads a copy of your library if you have one.
 The names and the output of the benches are German.
 

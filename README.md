@@ -112,23 +112,23 @@ Whatever is missing switches its own feature off; the player still starts.
 
 ## Install
 
-Version 0.68 comes as a package for Debian 13 (trixie) and for Fedora 45 and as a setup program for
+Version 0.69 comes as a package for Debian 13 (trixie) and for Fedora 45 and as a setup program for
 Windows, on the [releases page](https://github.com/ro0tf1sh/cassette-retro-player/releases). All of them
 bring the Java runtime and ffmpeg along and put "Cassette Retro Player" into the menu of the desktop.
 
 Debian and what is built on it:
 
 ```bash
-sudo apt install ./cassette-retro-player_0.68-1_all.deb
+sudo apt install ./cassette-retro-player_0.69-1_all.deb
 ```
 
 Fedora:
 
 ```bash
-sudo dnf install ./cassette-retro-player-0.68-1.fc45.noarch.rpm
+sudo dnf install ./cassette-retro-player-0.69-1.fc45.noarch.rpm
 ```
 
-Windows 10 or 11 (64 bit): run `cassette-retro-player-0.68-windows-x64-setup.exe`. It installs for you
+Windows 10 or 11 (64 bit): run `cassette-retro-player-0.69-windows-x64-setup.exe`. It installs for you
 alone, asks for no administrator rights, and is removed again under "Apps" in the settings of Windows. The
 file is not signed, so Windows shows "Windows protected your PC" first: "More info", then "Run anyway".
 

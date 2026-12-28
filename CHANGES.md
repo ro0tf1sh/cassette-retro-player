@@ -30,7 +30,7 @@ This fork starts from the last published source of the original
 - Packages for Debian and Fedora (`packaging/`), and a version number of its own: this is 0.66 of the fork.
 - A look taken from Cassette Retro Player 0.2.0, the author's new version: transport keys with symbol, name
   and a light bar, every cassette of the shelf in a tile of its own with its name underneath, and a fader
-  for the volume on the deck. Drawn anew for this fork, nothing of its code is used (not yet released).
+  for the volume on the deck. Drawn anew for this fork, nothing of its code is used (0.69).
 - A script that builds a folder for Windows with the player, a Java runtime and a starter exe
   (`packaging/build-windows.sh`). On Windows the REC key says that recording is not available there.
 

@@ -1,5 +1,5 @@
 ; Setup program of the Cassette Retro Player for Windows. Built by packaging/build-windows.sh with makensis:
-;   makensis -DVERSION=0.68 -DNUMBERS=0.68.0.0 -DSOURCE=<folder of the player> -DOUTPUT=<setup.exe> windows-setup.nsi
+;   makensis -DVERSION=0.69 -DNUMBERS=0.69.0.0 -DSOURCE=<folder of the player> -DOUTPUT=<setup.exe> windows-setup.nsi
 ;
 ; It installs for the user who runs it, into the user's own program folder. So it asks for no administrator
 ; rights and changes nothing outside this user's account.

@@ -57,7 +57,7 @@ import net.iharder.dnd.FileDrop;
 public class Main
 {
 	// Fork: the fork counts its own versions. The original it started from is 0.1.2.
-	private static final String VERSION = "0.68";
+	private static final String VERSION = "0.69";
 
 
     /** Fork: a take has ended. Puts the file on the cassette as the last track of the side it was recorded on. */

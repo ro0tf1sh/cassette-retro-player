@@ -5,14 +5,14 @@
 # jeder Lauf bekommt einen eigenen Probeordner als Heimatverzeichnis und eine Attrappe der Bandmaschine.
 # Die Aufnahme nimmt einen von ffmpeg erzeugten Testton auf, nie den echten Ton des Rechners.
 #   test/run.sh            alle Staende
-#   test/run.sh ton deck   nur die genannten (regal, ton, deck, band, aufnahme)
+#   test/run.sh ton deck   nur die genannten (regal, ton, deck, band, aufnahme, ordner, jahr)
 set -u
 hier="$(cd "$(dirname "$0")/.." && pwd)"
 cd "$hier" || exit 2
 arbeit="$(mktemp -d "${TMPDIR:-/tmp}/cassette-pruefen.XXXXXX")"
-trap 'rm -rf "$arbeit"' EXIT
+trap 'chmod -R u+rwX "$arbeit" 2>/dev/null; rm -rf "$arbeit"' EXIT
 cp='test/out:out:vendor/iamd-ui-orgjson:libs/*'
-staende="${*:-regal ton deck band aufnahme}"
+staende="${*:-regal ton deck band aufnahme ordner jahr}"
 
 ./build.sh > "$arbeit/out.log" 2>&1 || { cat "$arbeit/out.log"; echo "BAU FEHLGESCHLAGEN"; exit 2; }
 mkdir -p test/out
@@ -49,6 +49,7 @@ lauf() {  # Name, Klasse, Argumente...
         -cp "$cp" "$klasse" "$@" > "$arbeit/$name.log" 2>&1
     local rc=$?
     grep -E '^FEHLER' "$arbeit/$name.log"
+    [ -n "${PROTOKOLL:-}" ] && mkdir -p "$PROTOKOLL" && cp "$arbeit/$name.log" "$PROTOKOLL/$name.log"
     local ergebnis
     ergebnis="$(grep -E '^Ergebnis' "$arbeit/$name.log")"
     printf '%-6s %s\n' "$name" "${ergebnis:-ABBRUCH (Ende des Protokolls folgt)}"
@@ -76,6 +77,8 @@ for stand in $staende; do
             liste="$arbeit/ton/Probe - Seite A.m3u8"
             lauf band PruefstandBand "$arbeit/attrappe" "$arbeit/bilder" "$liste" || gesamt=1 ;;
         aufnahme) lauf aufnahme PruefstandAufnahme "$arbeit/ton" "$arbeit/bilder" || gesamt=1 ;;
+        ordner) lauf ordner PruefstandOrdner "$arbeit/ton" "$arbeit/bilder" || gesamt=1 ;;
+        jahr) lauf jahr PruefstandJahr "$arbeit/ton" "$arbeit/bilder" || gesamt=1 ;;
         *) echo "unbekannter Stand: $stand"; gesamt=2 ;;
     esac
 done

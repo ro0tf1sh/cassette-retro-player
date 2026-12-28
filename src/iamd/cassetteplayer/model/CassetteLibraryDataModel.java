@@ -21,6 +21,12 @@ public class CassetteLibraryDataModel
         this.listeners.add(listener);
     }
     
+    /** Fork: for a window that is closed again. Not to be called from within a notification. */
+    public void removeListener(Listener listener)
+    {
+        this.listeners.remove(listener);
+    }
+
     final private ArrayList<Cassette> cassettes = new ArrayList<Cassette>();
 
     private int currentCassetteIndex = -1;

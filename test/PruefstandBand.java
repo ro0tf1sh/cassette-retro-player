@@ -92,6 +92,56 @@ public class PruefstandBand
         pruefe("Sorte IV bei Band aus: kein Kommando, Tape Type " + TapeMachine.read(conf.toFile()).get("Tape Type"), protokoll(dir).equals(p1) && p1.endsWith("aus") && "2".equals(TapeMachine.read(conf.toFile()).get("Tape Type")) && band.getState() == TapeMachine.State.OFF);
         pruefe("Sicherung weiter die eigene Einstellung", Arrays.equals(original, Files.readAllBytes(sicherung)));
 
+        // TUBE macht der Player selbst: Band aus, eigene Einstellung zurueck in die Datei, eingebauter Klang an
+        druecke("Tape machine off");
+        ruhe();
+        pruefe("vor TUBE: Band an, eingebauter Klang aus", band.getState() == TapeMachine.State.ON && !iamd.cassetteplayer.audio.TapeStage.isOn());
+        String p2 = protokoll(dir);
+        druecke("Tube: only the warmth");
+        ruhe();
+        pruefe("TUBE bei laufendem Band: genau ein band-aus (" + protokoll(dir).substring(p2.length()).trim() + "), Zustand OFF", protokoll(dir).equals(p2 + " aus") && band.getState() == TapeMachine.State.OFF && band.getLastError() == null);
+        pruefe("TUBE: Einstellungsdatei wieder Byte fuer Byte die eigene", Arrays.equals(original, Files.readAllBytes(conf)));
+        pruefe("TUBE: eingebauter Klang an, Sorte " + iamd.cassetteplayer.audio.TapeStage.getTape(), iamd.cassetteplayer.audio.TapeStage.isOn() && iamd.cassetteplayer.audio.TapeStage.getTape() == iamd.cassetteplayer.audio.TapeStage.Tape.TUBE);
+        boolean dolbyBeiTube = false, tasteAn = false; auf(() -> { BufferedImage b = new BufferedImage(960, 132, BufferedImage.TYPE_INT_RGB); deck.paint(b.createGraphics()); });
+        for (String t : deck.getKeyTips()) { dolbyBeiTube |= t.startsWith("(off) Noise reduction"); tasteAn |= t.startsWith("Tube on"); }
+        pruefe("TUBE: Dolby-Taste ohne Funktion, Taste TAPE MACHINE zeigt die Roehre als an", dolbyBeiTube && tasteAn);
+        male(deck, 960, 132, new File(bilder, "band-2-tube.png"));
+        druecke("Tube on");
+        ruhe();
+        pruefe("TUBE aus: eingebauter Klang aus, kein Kommando, Band bleibt aus", !iamd.cassetteplayer.audio.TapeStage.isOn() && protokoll(dir).equals(p2 + " aus") && band.getState() == TapeMachine.State.OFF);
+        druecke("Tube off");
+        ruhe();
+        pruefe("TUBE wieder an: eingebauter Klang an, kein Kommando", iamd.cassetteplayer.audio.TapeStage.isOn() && protokoll(dir).equals(p2 + " aus"));
+        druecke("Tape type IV");
+        ruhe();
+        Map<String, String> zur = TapeMachine.read(conf.toFile());
+        pruefe("von TUBE auf IV: genau ein band-an, Zustand ON, eingebauter Klang aus, Tape Type " + zur.get("Tape Type") + ", Wow " + zur.get("Wow"),
+                protokoll(dir).equals(p2 + " aus an") && band.getState() == TapeMachine.State.ON && !iamd.cassetteplayer.audio.TapeStage.isOn() && "2".equals(zur.get("Tape Type")) && "7".equals(zur.get("Wow")));
+        pruefe("von TUBE auf IV: Sicherung die eigene Einstellung", Arrays.equals(original, Files.readAllBytes(sicherung)));
+        // bei ausgeschaltetem Band: TUBE bleibt aus, und der Rueckweg schaltet nichts ein
+        druecke("Tape machine on");
+        ruhe();
+        String p3 = protokoll(dir);
+        druecke("Tube: only the warmth");
+        ruhe();
+        pruefe("TUBE bei Band aus: kein Kommando, eingebauter Klang aus, Datei die eigene", protokoll(dir).equals(p3) && !iamd.cassetteplayer.audio.TapeStage.isOn() && Arrays.equals(original, Files.readAllBytes(conf)));
+        druecke("Tape type IV");
+        ruhe();
+        pruefe("von stummer TUBE auf IV: kein Kommando, Band bleibt aus, Tape Type " + TapeMachine.read(conf.toFile()).get("Tape Type"), protokoll(dir).equals(p3) && band.getState() == TapeMachine.State.OFF && "2".equals(TapeMachine.read(conf.toFile()).get("Tape Type")));
+        // laeuft das Band trotz TUBE (anderswo eingeschaltet), schweigt der eingebaute Klang: nie zwei Baender
+        druecke("Tube: only the warmth");
+        ruhe();
+        druecke("Tube off");
+        ruhe();
+        Files.write(dir.resolve("laeuft"), new byte[0]);
+        auf(() -> Main.applyTapeStage(main));
+        pruefe("TUBE, Band laeuft von aussen: eingebauter Klang schweigt", band.getState() == TapeMachine.State.ON && !iamd.cassetteplayer.audio.TapeStage.isOn());
+        Files.delete(dir.resolve("laeuft"));
+        auf(() -> Main.applyTapeStage(main));
+        pruefe("TUBE, Band wieder aus: eingebauter Klang an", iamd.cassetteplayer.audio.TapeStage.isOn());
+        druecke("Tube on");
+        ruhe();
+
         // zurueck auf CONF: Datei wieder wie vorher, Byte fuer Byte
         druecke("Tape: the sound as");
         ruhe();

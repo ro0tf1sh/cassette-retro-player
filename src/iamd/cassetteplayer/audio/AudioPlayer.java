@@ -244,6 +244,7 @@ public class AudioPlayer
 
                     // Fork: the tape sound of the player itself, if it is switched on
                     TapeStage.process(output.getBuffer(), output.getBufferLength(), Math.max(1, output.getChannelCount()), output.getSampleFrequency());
+                    SleepFade.apply(output.getBuffer(), output.getBufferLength(), Math.max(1, output.getChannelCount()), output.getSampleFrequency());
 
                     // Fork: level for the meters of the deck
                     LevelMeter.feed(output.getBuffer(), output.getBufferLength(), Math.max(1, output.getChannelCount()));

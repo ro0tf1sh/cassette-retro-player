@@ -30,11 +30,16 @@ final public class TapeStage
     public enum Tape
     {
         /** Type I, normal: warm, saturates early, soft treble, hisses most. */
-        I(0.62, 10, 13500, -60, 0.0010, -44, 25),
+        I(0.62, 10, 13500, -60, 0.0010, -44, 25, false),
         /** Type II, chrome: clearer, less saturation. */
-        II(0.50, 6.5, 16000, -63, 0.0008, -48, 40),
+        II(0.50, 6.5, 16000, -63, 0.0008, -48, 40, false),
         /** Type IV, metal: clearest, least saturation. */
-        IV(0.38, 3.5, 19000, -65, 0.0006, -52, 60);
+        IV(0.38, 3.5, 19000, -65, 0.0006, -52, 60, false),
+        /**
+         * Only what warms the sound, as a valve stage does: the saturation of type I and the lift in the bass.
+         * No hiss, no wow and flutter, no dropouts, no crosstalk, and the treble runs to the top.
+         */
+        TUBE(0.62, 10, 20000, -60, 0, -44, 25, true);
 
         /** How hard the tape is driven. */
         final public double drive;
@@ -50,9 +55,12 @@ final public class TapeStage
         final public double modulationDb;
         /** A dropout happens about once in this many seconds. */
         final public double dropoutSeconds;
+        /** True for a tape that only saturates: transport and coating are perfect, nothing wavers, hisses or drops out. */
+        final public boolean clean;
 
-        Tape(double drive, double emphasisDb, double lowpassHz, double hissDb, double wow, double modulationDb, double dropoutSeconds)
+        Tape(double drive, double emphasisDb, double lowpassHz, double hissDb, double wow, double modulationDb, double dropoutSeconds, boolean clean)
         {
+            this.clean = clean;
             this.drive = drive;
             this.emphasisDb = emphasisDb;
             this.lowpassHz = lowpassHz;
@@ -415,7 +423,7 @@ final public class TapeStage
         wowStep = 2 * Math.PI * WOW_HZ / sampleRate;
         flutterStep = 2 * Math.PI * FLUTTER_HZ / sampleRate;
         wowDepth = t.wow;
-        flutterDepth = FLUTTER;
+        flutterDepth = t.clean ? 0 : FLUTTER;
         leak = 1 - 1.0 / (4.0 * sampleRate);
 
         // white noise in [-1, 1] through a low-pass of first order keeps k / (2 - k) of its power 1/3
@@ -462,6 +470,9 @@ final public class TapeStage
         modulation = Math.pow(10, (t.modulationDb - t.hissDb) / 20);
         envelopeK = 1 - Math.exp(-1 / (0.02 * sampleRate));
         crosstalk = Math.pow(10, CROSSTALK_DB / 20);
+
+        if (t.clean)
+            wowNoiseGain = flutterNoiseGain = azimuthGain = hissGain = crosstalk = 0;
     }
 
     /** One sample of hiss for a channel: more of the low than white noise has, and a lift in the treble. */
@@ -530,7 +541,7 @@ final public class TapeStage
             dropoutLength = (long) ((DROPOUT_MIN_SECONDS + (DROPOUT_MAX_SECONDS - DROPOUT_MIN_SECONDS) * Math.abs(noise())) * rate);
             dropoutAt = 0;
 
-            double db = DROPOUT_MIN_DB + (DROPOUT_MAX_DB - DROPOUT_MIN_DB) * Math.abs(noise());
+            double db = tuned.clean ? 0 : DROPOUT_MIN_DB + (DROPOUT_MAX_DB - DROPOUT_MIN_DB) * Math.abs(noise());
 
             // a flaw in the coating rarely lies evenly under both tracks
             for (int c = 0; c < MAX_CHANNELS; c ++)

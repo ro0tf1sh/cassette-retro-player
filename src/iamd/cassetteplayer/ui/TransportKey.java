@@ -22,7 +22,7 @@ import java.awt.geom.RoundRectangle2D;
  */
 final class TransportKey
 {
-    enum Symbol { EJECT, STOP, RWND, PLAY, FFWD, PAUSE, FLIP }
+    enum Symbol { EJECT, STOP, RWND, PLAY, FFWD, PAUSE, FLIP, FULL }
 
     static final Color GREEN = new Color(0x53d769), AMBER = new Color(0xffb000);
 
@@ -125,6 +125,15 @@ final class TransportKey
             up.closePath();
             g2.fill(up);
             g2.fill(new Rectangle2D.Double(x, y + s * 0.76, s, s * 0.2));
+            break;
+        }
+        case FULL:
+        {
+            // a small window that grows into a big one: back from the mini player
+            g2.setStroke(new BasicStroke(1.5f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
+            g2.draw(new RoundRectangle2D.Double(x + 0.5, y + 1.5, s - 1, s - 3, 2, 2));
+            g2.fill(new Rectangle2D.Double(x + 0.5, y + 1.5, s - 1, 2.6));
+            g2.fill(new Rectangle2D.Double(x + 3, y + s * 0.55, s * 0.36, s * 0.24));
             break;
         }
         case FLIP:

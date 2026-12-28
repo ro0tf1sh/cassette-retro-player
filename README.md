@@ -29,12 +29,46 @@ volume fader follows his new version, [Cassette Retro Player 0.2.0](https://gith
 | **The case** | Flip the case open for the track list of both sides. |
 | **A big shelf** | The shelf scrolls, the cassettes keep a readable size however many you own. Every cassette sits in a tile of its own with its name underneath. |
 | **Mechanism** | Quiet motor, door and head noises, if you like them. One key turns them off. |
+| **Music you forgot** | "Not on a cassette yet" lists the music of your music folder that is on no cassette, and "Mixtape of the week" draws a cassette of 2 x 45 minutes from it. |
+| **Your year on tape** | The player counts what you listen to, on your computer only, and adds up a year: hours, months, the tracks heard most often, and a cassette of them. |
+| **Sleep** | The SLEEP key stops the deck at the end of the side, with a fade. |
+| **Mini player** | One key makes the window small and keeps it on top of the others. |
+| **Tape sound** | A model of a cassette deck: saturation, wow and flutter, hiss, noise reduction, tape types I, II and IV, or TUBE for the warmth alone. |
 | **Moved your music?** | "Find missing files" looks for moved or converted files and puts the tapes right. |
 
-<p align="center"><img src="docs/shelf.png" alt="The shelf with eight cassettes in different designs" width="100%"></p>
+<p align="center"><img src="docs/shelf.png" alt="The shelf with eight cassettes in different designs and the dashed tile that opens the menu" width="100%"></p>
+<p align="center"><img src="docs/mini.png" alt="The mini player: the cassette, two level meters, the track and small transport keys" width="378"></p>
 <p align="center"><img src="docs/case.png" alt="The opened case with the track list of both sides" width="100%"></p>
 
 The cassettes and tracks in the pictures are made up.
+
+## First steps
+
+A walk through the player in ten minutes. Everything here is explained in full further down.
+
+1. **Make a cassette.** Drag a handful of music files or a playlist from your file manager onto the
+   shelf. The files stay where they are, the cassette only notes
+   where they lie.
+2. **Play it.** Click on the cassette; it goes into the deck. Press Play, or the space bar. Flip turns
+   the tape over to the other side, Eject brings you back to the shelf.
+3. **Tell the player where your music is.** On the shelf, click on the dashed tile after the last cassette
+   and choose **Not on a cassette yet**. The first time the player asks for your music folder and proposes
+   the one most of your cassettes come from. It only reads in that folder. After that the window lists the
+   music that is on no cassette.
+4. **Let it suggest a tape.** In the same window, **Mixtape of the week** draws 2 x 45 minutes from that
+   music. **Another one** draws again, **Take it** puts the cassette on the shelf.
+5. **Choose the sound.** With a cassette in the deck, TAPE MACHINE switches the tape sound on and off, and
+   TAPE walks through the tape types I, II, IV and TUBE. TUBE is the warmth without hiss and flutter.
+6. **Fall asleep to it.** SLEEP stops the deck when the music of the side ends. The last half minute fades
+   out.
+7. **Make it small.** MINI, or the key `M`, shrinks the window to a small player that stays on top of the
+   other windows. The same key brings the whole player back.
+8. **Look back.** After a few days, the dashed tile and **Your year on tape** show what you listened to.
+   The counting happens in a file in your home folder that never leaves the computer, and it can be
+   switched off in that window.
+
+There are no settings to make before you start. Whatever the player needs to know, it asks when it needs
+it; what can be adjusted beyond that is in [Settings](#settings).
 
 ## The controls, one by one
 
@@ -48,6 +82,10 @@ Every key shows a tip when the mouse rests on it.
 |---|---|
 | Drag music files or a playlist onto the shelf | makes a new cassette. The files are split over side A and side B so that both sides play equally long. |
 | Right click on the free part of the shelf, **New blank cassette** | puts an empty C46, C60, C90 or C120 on the shelf, to record on. No music file is needed. Both sides are blank tape of half that length; what you record lands at the start of the side, the rest stays blank. |
+| Click on the dashed tile after the last cassette | opens the same menu as a right click on the free shelf: **New blank cassette**, **Not on a cassette yet** and **Your year on tape** |
+| **Not on a cassette yet** | lists the music of your music folder that is on no cassette. Type to narrow the list, select files and make a cassette of them, or drag them onto the shelf or into a track list. The first time the player asks for the folder and suggests the one most of your cassettes come from; it only reads in it. The folder is searched each time the window opens, nothing runs in the background. |
+| **Mixtape of the week**, in that window | draws a cassette of 2 x 45 minutes from the music that is on no cassette yet, both sides about equally long. The same week gives the same suggestion, **Another one** draws again, **Take it** puts it on the shelf as "Week 53 / 2026". Tracks longer than 18 minutes are left out. |
+| **Your year on tape** | what you listened to in a year: how long and on how many days, month by month, the tracks heard most often and the cassettes heard longest. **Make a cassette of the most played** puts the top tracks on a cassette "Best of 2026", as many as fit on 2 x 45 minutes. For this the player writes down every track that played for half a minute (or half of a shorter track), one line each in `~/.cassettelibrary.plays.tsv`. The file stays on your computer; **Count what I listen to** in that window switches the counting off, and deleting the file forgets everything. |
 | Left click on a cassette | puts it into the deck |
 | Right click on a cassette | **Edit case design**, **Edit content**, **Delete**, **New blank cassette**, and **Find missing files** if a file of a cassette is not where it was |
 | Mouse wheel | scrolls the shelf |
@@ -91,14 +129,16 @@ it. The mouse wheel over the cassette does the same.
 |---|---|
 | Display | side, number of the track on this side, artist and title |
 | **AUTO REVERSE** OFF / ONCE / LOOP | what happens at the end of a side: stop, play the other side and stop, or turn at every end until you stop it |
+| **SLEEP** ZZZ | for falling asleep: the deck stops when the music of this side ends, whatever auto reverse says. The last half minute fades out, the stop makes no noise, and the key switches itself off |
 | **TRACK SEARCH** back / forward | winds to the start of this track (pressed again: the one before) or of the next track, and plays |
+| **SIZE** MINI | the mini player: the window becomes small and stays on top of the others. It shows the cassette with its turning reels, two level meters, the track, the time, and the transport keys in small. The last key, or `M`, brings the whole player back; so does EJECT. The small window comes back where you left it. |
 | **MECH** SND | the noises of the mechanism on or off: the click of the keys, motor while winding, the cassette door, the head |
 | **LEVEL** AUTO | the same loudness from track to track. Every file is measured once in the background; the tip of the key says how many are still to be measured. Works at once, also in the middle of a track. |
 | **CASE** LIST | opens the case with the track list of both sides, the running track is marked. A click on the case closes it. |
 | FIND | searches artist, title, album and cassette names in all cassettes. Several words narrow the search. `Enter` or a double click winds the tape to the track and plays. |
 | **RECORD** REC | records onto this side as a new track at its end. Pressed again (or Stop) ends the take. The lamp is red while recording, counter, time and reels run along. |
 | PC / MIC / P+M | what REC records: what the computer is playing, the microphone, or both mixed into one take. In a call, PC is the others and P+M is the others and you. |
-| **TAPE MACHINE**, **TAPE**, **DOLBY NR** | the tape sound: on and off, tape type I, II or IV, noise reduction. See [below](#the-tape-machine-keys). |
+| **TAPE MACHINE**, **TAPE**, **DOLBY NR** | the tape sound: on and off, tape type I, II or IV or TUBE (warmth only), noise reduction. See [below](#the-tape-machine-keys). |
 
 ## Requirements
 
@@ -112,23 +152,23 @@ Whatever is missing switches its own feature off; the player still starts.
 
 ## Install
 
-Version 0.69 comes as a package for Debian 13 (trixie) and for Fedora 45 and as a setup program for
+Version 0.70 comes as a package for Debian 13 (trixie) and for Fedora 45 and as a setup program for
 Windows, on the [releases page](https://github.com/ro0tf1sh/cassette-retro-player/releases). All of them
 bring the Java runtime and ffmpeg along and put "Cassette Retro Player" into the menu of the desktop.
 
 Debian and what is built on it:
 
 ```bash
-sudo apt install ./cassette-retro-player_0.69-1_all.deb
+sudo apt install ./cassette-retro-player_0.70-1_all.deb
 ```
 
 Fedora:
 
 ```bash
-sudo dnf install ./cassette-retro-player-0.69-1.fc45.noarch.rpm
+sudo dnf install ./cassette-retro-player-0.70-1.fc45.noarch.rpm
 ```
 
-Windows 10 or 11 (64 bit): run `cassette-retro-player-0.69-windows-x64-setup.exe`. It installs for you
+Windows 10 or 11 (64 bit): run `cassette-retro-player-0.70-windows-x64-setup.exe`. It installs for you
 alone, asks for no administrator rights, and is removed again under "Apps" in the settings of Windows. The
 file is not signed, so Windows shows "Windows protected your PC" first: "More info", then "Run anyway".
 
@@ -167,6 +207,7 @@ what this fork writes.** Keep a copy if you want to go back.
 | `Page Up` `Page Down` | track search back / forward |
 | `Ctrl+F` | find a track in all cassettes |
 | `I` or `Insert` | open or close the case |
+| `M` | mini player and back |
 | `R` | record |
 | `0` | counter reset |
 | `Esc` `Backspace` | stop, then back to the shelf |
@@ -211,6 +252,12 @@ so under loud music, a short dropout comes now and then, and a little of each ch
 Noise reduction takes 10 dB of the hiss away above 1.5 kHz. Music of ordinary loudness comes out as loud as
 it went in. Switched off, the sound is untouched, bit for bit. These numbers are measured by `test/run.sh`.
 
+**TUBE** is a fifth position of TAPE for those who like the warmth and not the wear: the saturation and the
+lift in the bass of type I, and nothing else of the tape. No hiss, no wow and flutter, no dropouts, no
+crosstalk, and the treble runs to the top. The noise reduction has nothing to do there. TUBE always comes
+from the player itself: with an external tape machine (see below) the key switches that machine off, and
+any other tape type switches it on again.
+
 The same keys can instead be a remote control for a tape simulation **that is not part of this project**.
 Where one is found, the built-in tape sound stays off, so that the music never passes two tapes.
 
@@ -226,7 +273,7 @@ with `-Dcassette.tapemachine=<folder>`. The player never touches the sound syste
 test/run.sh
 ```
 
-About 230 checks without a window and without audible sound, each run in its own temporary home and on its
+About 360 checks without a window and without audible sound, each run in its own temporary home and on its
 own D-Bus session, so nothing of yours is touched. One bench reads a copy of your library if you have one.
 The names and the output of the benches are German.
 

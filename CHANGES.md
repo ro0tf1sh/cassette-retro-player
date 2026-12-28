@@ -31,6 +31,23 @@ This fork starts from the last published source of the original
 - A look taken from Cassette Retro Player 0.2.0, the author's new version: transport keys with symbol, name
   and a light bar, every cassette of the shelf in a tile of its own with its name underneath, and a fader
   for the volume on the deck. Drawn anew for this fork, nothing of its code is used (0.69).
+- SLEEP key: the deck stops when the music of the side ends, whatever auto reverse says. The last half
+  minute fades out and the stop makes no noise; the key switches itself off (0.70).
+- "Not on a cassette yet": a window that lists the music of a music folder that is on no cassette, to
+  make cassettes of it. The player asks for the folder the first time and only reads in it. In the same
+  window "Mixtape of the week" draws a cassette of 2 x 45 minutes from that music, the same one for the
+  whole week. Both are reached by a click on the tile after the last cassette, which now opens the menu
+  of the shelf (0.70).
+- "Your year on tape": the player counts what is listened to, in a file in the home folder that never
+  leaves the computer, and a window adds up a year: hours, days, months, the tracks heard most often, the
+  cassettes heard longest, and a cassette of the most played. The counting can be switched off there
+  (0.70).
+- Mini player: the key MINI of the deck, or `M`, makes the window small and keeps it on top of the others,
+  with the cassette, two level meters, the track and small transport keys (0.70).
+- TUBE, a fifth position of the TAPE switch: only what warms the sound, as a valve stage does. The saturation
+  and the lift in the bass of type I, and nothing that hisses, wavers or drops out; the treble runs to the
+  top. The player always makes it itself: where an external tape machine is used, TUBE switches that machine
+  off and puts the user's own sound back into its settings file (0.70).
 - A script that builds a folder for Windows with the player, a Java runtime and a starter exe
   (`packaging/build-windows.sh`). On Windows the REC key says that recording is not available there.
 

@@ -222,6 +222,26 @@ public class Pruefstand
             short[] ueber = durchsBand(nurLinks, 2, fs, I, true), rechts = new short[ueber.length]; for (int i = 0; i + 1 < ueber.length; i += 2) rechts[i] = ueber[i + 1];
             double sprechen = tonDb(rechts, 2, 1000, fs) - tonDb(ueber, 2, 1000, fs);
             pruefe(String.format("Bandstufe: der linke Kanal ist im rechten mit %.1f dB zu hoeren (Uebersprechen)", sprechen), Math.abs(sprechen + 42) < 2);
+            // TUBE: nur die Waerme. Saettigung und Bass wie Sorte I, sonst nichts vom Band
+            {
+                iamd.cassetteplayer.audio.TapeStage.Tape TUBE = iamd.cassetteplayer.audio.TapeStage.Tape.TUBE;
+                short[] durchTube = durchsBand(laut, 2, fs, TUBE, true);
+                double druckTube = tonDb(durchTube, 2, 1000, fs) - tonDb(laut, 2, 1000, fs), klirrTube = tonDb(durchTube, 2, 3000, fs) - tonDb(durchTube, 2, 1000, fs);
+                pruefe(String.format("TUBE, lauter Ton 1 kHz: Saettigung %.1f dB und dritte Oberwelle %.1f dB, wie Sorte I (%.1f und %.1f)", druckTube, klirrTube, druck[0], klirr[0]), Math.abs(druckTube - druck[0]) < 0.3 && Math.abs(klirrTube - klirr[0]) < 1.5);
+                double bassTube = spitzeDb(durchsBand(tief, 2, fs, TUBE, true)) + 20;
+                pruefe(String.format("TUBE, 90 Hz: um %.2f dB angehoben, wie Sorte I", bassTube), Math.abs(bassTube - bass) < 0.2);
+                double hoehenTube = spitzeDb(durchsBand(hoch, 2, fs, TUBE, true)) + 20;
+                pruefe(String.format("TUBE, 15 kHz: %.1f dB, die Hoehen bleiben (Sorte I %.1f dB)", hoehenTube, hoehen[0]), hoehenTube > -1.0 && hoehenTube < 0.5);
+                short[] stilleTube = durchsBand(still, 2, fs, TUBE, false); int lautestes = 0; for (int i = 2 * fs; i < stilleTube.length; i ++) lautestes = Math.max(lautestes, Math.abs(stilleTube[i]));
+                pruefe("TUBE, Stille: kein Rauschen, groesster Wert nach der ersten Sekunde " + lautestes + " von 32768, auch ohne Rauschunterdrueckung", lautestes <= 1);
+                double gleichlaufTube = schwankung(durchsBand(pruefton, 2, fs, TUBE, true), 2, 3000, fs);
+                pruefe(String.format("TUBE, Gleichlauf: Schwankung %.4f %% (Sorte I %.4f %%), nichts leiert", gleichlaufTube, gleichlauf[0]), gleichlaufTube < gleichlauf[0] / 20);
+                short[] ueberTube = durchsBand(nurLinks, 2, fs, TUBE, true); int rechtsLautestes = 0; for (int i = 2 * fs + 1; i < ueberTube.length; i += 2) rechtsLautestes = Math.max(rechtsLautestes, Math.abs(ueberTube[i]));
+                pruefe("TUBE: kein Uebersprechen, der rechte Kanal bleibt nach der ersten Sekunde bei " + rechtsLautestes + " von 32768", rechtsLautestes <= 1);
+                short[] langTube = durchsBand(ton(1000, 0.3, 120, fs, 2), 2, fs, TUBE, true); double kleinstes = 1e9, groesstes = -1e9;
+                for (int st = 50; st < langTube.length / 2 / 480; st ++) { double q = 0; for (int i = 0; i < 480; i ++) { double v = langTube[(st * 480 + i) * 2] / 32768.0; q += v * v; } double db = 10 * Math.log10(q / 480 + 1e-12); kleinstes = Math.min(kleinstes, db); groesstes = Math.max(groesstes, db); }
+                pruefe(String.format("TUBE: in zwei Minuten kein Aussetzer, die Lautstaerke schwankt um %.3f dB", groesstes - kleinstes), groesstes - kleinstes < 0.05);
+            }
             // Aussetzer: zwei Minuten Dauerton, die Lautstaerke in Stuecken von 10 ms
             long vorher = System.nanoTime(); short[] lang = durchsBand(ton(1000, 0.3, 120, fs, 2), 2, fs, I, true); double rechenzeit = (System.nanoTime() - vorher) / 1e9;
             int aussetzer = 0; double tiefster = 0, mittel = 0; boolean drin = false; int stuecke = lang.length / 2 / 480; double[] laute = new double[stuecke];

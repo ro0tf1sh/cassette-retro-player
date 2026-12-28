@@ -231,6 +231,11 @@ final public class MechanicSounds
         return pcm;
     }
 
+    public boolean isEnabled()
+    {
+        return this.enabled;
+    }
+
     public void setEnabled(boolean enabled)
     {
         this.enabled = enabled;

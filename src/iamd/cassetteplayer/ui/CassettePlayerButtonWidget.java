@@ -50,6 +50,7 @@ public class CassettePlayerButtonWidget extends JPanel
     final private TreeMap<Status,JToggleButton> toggleButtons = new TreeMap<>();
     
     final private JToggleButton pauseButton;
+    private CustomJButton flipButton;
     
     final private CustomJButton ejectButton;
     
@@ -163,7 +164,7 @@ public class CassettePlayerButtonWidget extends JPanel
         });
         
         BufferedImage reverseIcon = ImageIO.read(Main.class.getResourceAsStream("buttons/reverse.png"));
-        CustomJButton reverseButton = new CustomJButton(new ImageIcon(reverseIcon.getScaledInstance(32, 32, Image.SCALE_SMOOTH)));
+        final CustomJButton reverseButton = this.flipButton = new CustomJButton(new ImageIcon(reverseIcon.getScaledInstance(32, 32, Image.SCALE_SMOOTH)));
         reverseButton.setKey(TransportKey.Symbol.FLIP, "FLIP", null);
         reverseButton.setToolTipText("REVERSE");
         reverseButton.setFocusable(false);
@@ -255,6 +256,12 @@ public class CassettePlayerButtonWidget extends JPanel
 	public boolean isButtonPressed(Status status)
 	{
 		return toggleButtons.get(status).isSelected();
+	}
+
+	/** Fork: the key that turns the cassette over. */
+	public void flip()
+	{
+		flipButton.doClick();
 	}
 
 	public void eject()

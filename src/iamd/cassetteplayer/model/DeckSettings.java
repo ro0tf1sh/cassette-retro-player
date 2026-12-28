@@ -24,7 +24,9 @@ public class DeckSettings
         /** Type II, chrome. */
         II,
         /** Type IV, metal. */
-        IV
+        IV,
+        /** Only the warmth of a tape, as from a valve stage: saturation and bass, nothing that wavers or hisses. */
+        TUBE
     }
 
     final private Preferences preferences = Preferences.userNodeForPackage(DeckSettings.class);
@@ -35,6 +37,8 @@ public class DeckSettings
     private boolean dolby = preferences.getBoolean("dolby", true);
     private boolean levelling = preferences.getBoolean("levelling", true);
     private boolean memoryStop = preferences.getBoolean("memoryStop", false);
+    /** The sleep key. Not remembered: it is for this side only and switches itself off. */
+    private volatile boolean sleep = false;
     private boolean tapeStage = preferences.getBoolean("tapeStage", true);
     // "recordMicrophone" is what versions up to 0.66.1 stored, when a take had only two sources
     private iamd.cassetteplayer.audio.Recorder.Source recordSource = read(iamd.cassetteplayer.audio.Recorder.Source.class, "recordSource",
@@ -60,6 +64,8 @@ public class DeckSettings
     public boolean isLevelling()        { return this.levelling; }
     /** Rewinding stops where the counter reads 000. */
     public boolean isMemoryStop()       { return this.memoryStop; }
+    public boolean isSleep()            { return this.sleep; }
+    public void setSleep(boolean sleep) { this.sleep = sleep; }
     /** The tape sound of the player itself, used where there is no external tape machine. */
     public boolean isTapeStage()        { return this.tapeStage; }
     /** What a take records: what the computer plays, the microphone, or both. */

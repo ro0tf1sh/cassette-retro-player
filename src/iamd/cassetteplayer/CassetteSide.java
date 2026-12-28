@@ -358,6 +358,22 @@ public class CassetteSide
     }
 
     /** Length of the side in seconds, exact (tracks may have frames of different length). */
+    /** Fork: where the music of this side ends, in seconds from its start. 0 if there is no music on it. */
+    public double getMusicEndSeconds()
+    {
+        double seconds = 0, end = 0;
+
+        for (MP3FilePlayerWrapper player : this.audioPlayers)
+        {
+            seconds += player.getFrameSeconds() * player.getTotalFrameCount();
+
+            if (player.file != null)
+                end = seconds;
+        }
+
+        return end;
+    }
+
     public double getDurationSeconds()
     {
         double seconds = 0;

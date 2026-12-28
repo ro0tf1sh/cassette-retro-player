@@ -33,6 +33,7 @@ public class PruefstandDeck
         return false;
     }
     static MainWindow main; static CassettePlayerDataModel pm; static Cassette c;
+    static void layoutAll(java.awt.Container k) { k.doLayout(); for (java.awt.Component x : k.getComponents()) if (x instanceof java.awt.Container) layoutAll((java.awt.Container) x); }
     static void bild(DeckPanel p, int breite, File ziel) throws Exception
     {
         auf(() -> { p.setSize(breite, (int) Math.ceil(DeckPanel.REF_HEIGHT * Math.max(0.45, Math.min(1.35, breite / 960.))));
@@ -166,6 +167,62 @@ public class PruefstandDeck
         pruefe("Auto-Reverse Schleife: wendet auf A (Seite " + c.getCurrentSide() + ", Zustand " + pm.getStatus() + ", Stand " + stand() + " von " + c.getTotalFrameCount() + ")", aufA && pm.getStatus() == Status.PLAY);
         auf(() -> { c.setCurrentFrame(c.getTotalFrameCount() - 40); c.play(); });
         pruefe("Auto-Reverse Schleife: wendet wieder auf B", warte(5, () -> c.getCurrentSide() == Cassette.Side.B) && pm.getStatus() == Status.PLAY);
+        // --- Schlaf-Taste
+        {
+            // die Blende selbst, auf dem Zeichen-Thread gerechnet, damit der Zeitgeber des Players nicht dazwischenfaehrt:
+            // halbe Lautstaerke wird in kleinen Schritten erreicht, nie mit einem Sprung
+            final short[] gleich = new short[48000 * 2], laut2 = new short[48000 * 2], danach = new short[] { 12345, -12345 }; final byte[] bytes = new byte[48000 * 4];
+            java.util.Arrays.fill(gleich, (short) 20000); java.util.Arrays.fill(laut2, (short) 20000);
+            for (int i = 0; i < bytes.length; i += 2) { bytes[i] = (byte) (-20000 & 0xff); bytes[i + 1] = (byte) (-20000 >> 8); }
+            auf(() -> {
+                iamd.cassetteplayer.audio.SleepFade.set(0.5f); iamd.cassetteplayer.audio.SleepFade.apply(gleich, gleich.length, 2, 48000);
+                iamd.cassetteplayer.audio.SleepFade.set(0f); iamd.cassetteplayer.audio.SleepFade.apply(bytes, bytes.length, 2, 48000);
+                iamd.cassetteplayer.audio.SleepFade.set(1f); iamd.cassetteplayer.audio.SleepFade.apply(laut2, laut2.length, 2, 48000);
+                iamd.cassetteplayer.audio.SleepFade.apply(danach, 2, 2, 48000); });
+            int sprung = 0; for (int i = 2; i < gleich.length; i ++) sprung = Math.max(sprung, Math.abs(gleich[i] - gleich[i - 2]));
+            pruefe("Schlaf-Blende: aus 20000 wird " + gleich[gleich.length - 1] + ", groesster Schritt " + sprung, Math.abs(gleich[gleich.length - 1] - 10000) <= 1 && sprung <= 3 && gleich[0] > 19900);
+            int letzter = (bytes[bytes.length - 2] & 0xff) | (bytes[bytes.length - 1] << 8), erster = (bytes[0] & 0xff) | (bytes[1] << 8);
+            pruefe("Schlaf-Blende, Bytes mit Vorzeichen: von " + erster + " bis " + letzter, letzter == 0 && erster < -9900 && erster > -10100);
+            pruefe("Schlaf-Blende zurueck auf voll: " + laut2[laut2.length - 1] + ", danach bleibt der Ton unberuehrt", laut2[laut2.length - 1] == 20000 && danach[0] == 12345 && danach[1] == -12345);
+
+            // am Bandende bei Auto-Reverse Schleife: Stopp statt Wenden, ohne Geraeusch, Taste geht aus
+            auf(() -> main.playerButtonWidget.doClick(Status.STOP));
+            Cassette.Side seite = c.getCurrentSide(); int w0 = ton.getPlayCount(Sound.REVERSE), s0 = ton.getPlayCount(Sound.AUTO_STOP);
+            auf(() -> { deck.press("Sleep"); c.setCurrentFrame(c.getTotalFrameCount() - 40); main.playerButtonWidget.doClick(Status.PLAY); });
+            pruefe("Schlaf-Taste gedrueckt: an", main.deckSettings.isSleep());
+            pruefe("Schlaf-Taste am Bandende trotz Schleife: Stopp auf derselben Seite, kein Wenden, kein Geraeusch, Taste aus",
+                    warte(5, () -> pm.getStatus() == Status.STOP) && c.getCurrentSide() == seite && ton.getPlayCount(Sound.REVERSE) == w0 && ton.getPlayCount(Sound.AUTO_STOP) == s0 && !main.deckSettings.isSleep()
+                    && iamd.cassetteplayer.audio.SleepFade.get() == 1f);
+
+            // am Ende der Musik, lange vor dem Bandende
+            // die kuerzere Seite hat Leerband hinter der Musik
+            Cassette.Side kurz = c.getCassetteSide(Cassette.Side.A).getMusicEndSeconds() <= c.getCassetteSide(Cassette.Side.B).getMusicEndSeconds() ? Cassette.Side.A : Cassette.Side.B;
+            auf(() -> c.setCurrentSide(kurz));
+            iamd.cassetteplayer.CassetteSide lauf = c.getCassetteSide(kurz);
+            double musik = lauf.getMusicEndSeconds(), band = lauf.getDurationSeconds();
+            System.out.println(String.format("       Seite %s: die Musik endet bei %.1f s, das Band bei %.1f s", kurz, musik, band));
+            if (musik > 6 && musik < band - 5)
+            {
+                auf(() -> { deck.press("Sleep"); c.setCurrentFrame(lauf.getFrameAtSeconds(musik - 4)); main.playerButtonWidget.doClick(Status.PLAY); });
+                boolean leiser = warte(2, () -> iamd.cassetteplayer.audio.SleepFade.get() < 0.2f && iamd.cassetteplayer.audio.SleepFade.get() > 0f);
+                float faktor = iamd.cassetteplayer.audio.SleepFade.get();
+                int k0 = ton.getPlayCount(Sound.AUTO_STOP);
+                boolean halt = warte(8, () -> pm.getStatus() == Status.STOP);
+                double stelle = lauf.getPositionSeconds();
+                pruefe(String.format("Schlaf-Taste vor dem Musikende: wird leiser (Faktor %.2f), haelt bei %.1f s von %.0f s Band, Taste aus, Lautstaerke wieder voll", faktor, stelle, band),
+                        leiser && halt && stelle < band - 5 && Math.abs(stelle - musik) < 3 && !main.deckSettings.isSleep() && iamd.cassetteplayer.audio.SleepFade.get() == 1f && ton.getPlayCount(Sound.AUTO_STOP) == k0);
+                pruefe("Schlaf-Taste: die Geraeusche der Mechanik sind danach wieder wie eingestellt", ton.isEnabled() == main.deckSettings.isSounds());
+            }
+            else
+                pruefe("Schlaf-Taste vor dem Musikende: die Pruefkassette hat kein Leerband hinter der Musik", false);
+
+            // ohne Spielen bleibt die Lautstaerke voll, und zweimal druecken schaltet wieder aus
+            auf(() -> deck.press("Sleep")); Thread.sleep(600);
+            pruefe("Schlaf-Taste bei Stopp: an, Lautstaerke voll", main.deckSettings.isSleep() && iamd.cassetteplayer.audio.SleepFade.get() == 1f);
+            auf(() -> deck.press("Sleep"));
+            pruefe("Schlaf-Taste noch einmal: aus", !main.deckSettings.isSleep());
+            auf(() -> c.setCurrentFrame(c.getTotalFrameCount() - 400));
+        }
         // nach dem Spulen ans Ende wird nicht gewendet
         auf(() -> { main.playerButtonWidget.doClick(Status.STOP); c.setCurrentFrame(c.getTotalFrameCount() - 100); main.playerButtonWidget.doClick(Status.FFWD); });
         pruefe("Spulen ans Bandende: Stopp, kein Wenden", warte(4, () -> pm.getStatus() == Status.STOP) && c.getCurrentSide() == Cassette.Side.B);
@@ -212,10 +269,51 @@ public class PruefstandDeck
         auf(() -> { c.setCurrentFrame(t2 + 60); deck.press("Memory stop"); main.playerButtonWidget.doClick(Status.RWND); });
         pruefe("Memory aus: Ruecklauf geht ueber die Nullstelle bis zum Bandanfang", !main.deckSettings.isMemoryStop() && warte(6, () -> pm.getStatus() == Status.STOP && c.getCurrentFrame() == 0));
 
+        // Mini-Player: dieselbe Ansicht in klein, die kleinen Tasten druecken die grossen
+        MiniStrip mini = main.miniStrip;
+        auf(() -> { main.selectPanel(MainWindow.CardPanel.PLAYER); main.playerButtonWidget.doClick(Status.STOP); c.setCurrentFrame(0); });
+        pruefe("Mini: vorher das ganze Deck, der kleine Streifen ist nicht zu sehen", !main.isMini() && main.deckPanel.isVisible() && main.playerButtonWidget.isVisible() && !mini.isVisible());
+        auf(() -> deck.press("Mini player"));
+        pruefe("Mini: Taste MINI am Deck schaltet um, Deck und grosse Tasten weg, Streifen da", main.isMini() && !main.deckPanel.isVisible() && !main.playerButtonWidget.isVisible() && mini.isVisible());
+        pruefe("Mini: Streifen hat 8 Tasten und sagt, was laeuft (" + mini.getTrackText() + " | " + mini.getPlaceText() + ")", mini.getKeyCount() == 8 && !mini.getTrackText().isEmpty() && mini.getPlaceText().matches("[AB] 01/\\d\\d   \\d\\d:\\d\\d   -\\d\\d:\\d\\d"));
+        auf(() -> mini.press("Play"));
+        pruefe("Mini: kleine Taste Wiedergabe startet das Band und leuchtet", warte(4, () -> pm.getStatus() == Status.PLAY && c.getCurrentFrame() > 0) && mini.isDown("Play") && main.playerButtonWidget.isButtonPressed(Status.PLAY));
+        auf(() -> mini.press("Pause"));
+        pruefe("Mini: kleine Taste Pause haelt an und leuchtet", main.playerButtonWidget.isPaused() && mini.isDown("Pause"));
+        auf(() -> mini.press("Pause"));
+        pruefe("Mini: Pause noch einmal laesst weiterlaufen", !main.playerButtonWidget.isPaused() && !mini.isDown("Pause"));
+        auf(() -> mini.press("Stop"));
+        pruefe("Mini: kleine Taste Stopp haelt das Band", warte(3, () -> pm.getStatus() == Status.STOP) && !mini.isDown("Play"));
+        Cassette.Side seiteVorher = c.getCurrentSide();
+        auf(() -> mini.press("Flip"));
+        pruefe("Mini: kleine Taste Wenden dreht die Kassette um", warte(3, () -> c.getCurrentSide() != seiteVorher));
+        auf(() -> mini.press("Flip"));
+        warte(3, () -> c.getCurrentSide() == seiteVorher);
+        auf(() -> mini.press("Fast forward"));
+        pruefe("Mini: kleine Taste Vorspulen spult und leuchtet", warte(3, () -> pm.getStatus() == Status.FFWD) && mini.isDown("Fast forward"));
+        auf(() -> mini.press("Rewind"));
+        pruefe("Mini: kleine Taste Zurueckspulen spult zurueck", warte(3, () -> pm.getStatus() == Status.RWND) && mini.isDown("Rewind") && !mini.isDown("Fast forward"));
+        auf(() -> mini.press("Stop"));
+        warte(3, () -> pm.getStatus() == Status.STOP);
+        auf(() -> { LevelMeter.reset(); mini.advance(2); });
+        pruefe("Mini: ohne Ton stehen die Zeiger in Ruhe", mini.getNeedle(0) < 0.01 && mini.getNeedle(1) < 0.01);
+        auf(() -> { main.setSize(380, 311); layoutAll(main); BufferedImage b = new BufferedImage(380, 311, BufferedImage.TYPE_INT_RGB); Graphics2D g = b.createGraphics(); main.paint(g); g.dispose(); ImageIO.write(b, "png", new File(bilder, "deck-5-mini.png")); });
+        BufferedImage miniBild = ImageIO.read(new File(bilder, "deck-5-mini.png")); int gelb = 0, creme = 0;
+        for (int px = 0; px < miniBild.getWidth(); px ++) for (int py = 230; py < miniBild.getHeight(); py ++) { int f = miniBild.getRGB(px, py), r = (f >> 16) & 255, gr = (f >> 8) & 255, bl = f & 255; if (r > 230 && gr > 150 && gr < 225 && bl < 140) gelb ++; if (r > 225 && gr > 215 && bl > 180 && bl < 215) creme ++; }
+        pruefe("Mini: im Bild stehen unten der Titel in Gelb (" + gelb + " Bildpunkte) und zwei helle Zeigerfelder (" + creme + ")", gelb > 150 && creme > 2000);
+        auf(() -> mini.press("Back to the whole player"));
+        pruefe("Mini: Taste zurueck stellt das ganze Deck wieder her", !main.isMini() && main.deckPanel.isVisible() && main.playerButtonWidget.isVisible() && !mini.isVisible());
+        auf(() -> { main.setMini(true); main.selectPanel(MainWindow.CardPanel.LIBRARY); });
+        pruefe("Mini: wer zum Regal wechselt, bekommt den ganzen Player zurueck", !main.isMini() && main.deckPanel.isVisible() && main.getSelectedPanel() == MainWindow.CardPanel.LIBRARY);
+        auf(() -> main.setMini(true));
+        pruefe("Mini: im Regal gibt es keine Mini-Ansicht", !main.isMini());
+        auf(() -> { main.selectPanel(MainWindow.CardPanel.PLAYER); main.setMini(true); main.setMini(true); main.setMini(false); main.setMini(false); });
+        pruefe("Mini: doppelt ein und doppelt aus bringt nichts durcheinander", !main.isMini() && main.deckPanel.isVisible() && !mini.isVisible());
+
         // Sprache: jeder Hinweis einer Taste hat eine deutsche Fassung, Platzhalter stimmen ueberein
         ArrayList<String> unuebersetzt = new ArrayList<String>(), platzhalter = new ArrayList<String>();
         for (String tipp : deck.getKeyTips()) { String rein = tipp.startsWith("(off) (off) ") ? tipp.substring(6) : tipp; if (Texts.toGerman(rein).equals(rein) && Texts.toGerman(rein.replaceFirst("^\\(off\\) ", "")).equals(rein.replaceFirst("^\\(off\\) ", ""))) unuebersetzt.add(rein); }
-        for (Map.Entry<String, String> e : Texts.getGerman().entrySet()) if (e.getKey().split("%d", -1).length != e.getValue().split("%d", -1).length || e.getValue().replace("%d", "").contains("%")) platzhalter.add(e.getKey());
+        for (Map.Entry<String, String> e : Texts.getGerman().entrySet()) if (e.getKey().split("%d", -1).length != e.getValue().split("%d", -1).length || e.getKey().split("%s", -1).length != e.getValue().split("%s", -1).length || e.getValue().replace("%d", "").replace("%s", "").contains("%")) platzhalter.add(e.getKey());
         pruefe("Sprache: alle " + deck.getKeyTips().size() + " Tastenhinweise haben eine deutsche Fassung " + unuebersetzt, unuebersetzt.isEmpty());
         pruefe("Sprache: " + Texts.getGerman().size() + " Texte, Platzhalter stimmen ueberein " + platzhalter, platzhalter.isEmpty() && Texts.getGerman().size() > 60);
         String meldung = Texts.toGerman("band-aus reported a problem (exit code 1). Run it in a terminal to see what.");

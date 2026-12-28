@@ -57,7 +57,7 @@ import net.iharder.dnd.FileDrop;
 public class Main
 {
 	// Fork: the fork counts its own versions. The original it started from is 0.1.2.
-	private static final String VERSION = "0.69";
+	private static final String VERSION = "0.70";
 
 
     /** Fork: a take has ended. Puts the file on the cassette as the last track of the side it was recorded on. */
@@ -271,12 +271,17 @@ public class Main
 
             private void offer(java.awt.event.MouseEvent e)
             {
-                if (!e.isPopupTrigger() || main.libraryWidget.isOverCassette())
+                // a right-click anywhere on the free shelf, or a plain click on the tile after the last cassette
+                boolean tile = e.getID() == java.awt.event.MouseEvent.MOUSE_RELEASED && SwingUtilities.isLeftMouseButton(e) && main.libraryWidget.isOverNewTile(e.getPoint());
+
+                if ((!e.isPopupTrigger() && !tile) || main.libraryWidget.isOverCassette())
                     return;
 
                 JPopupMenu menu = new JPopupMenu();
 
                 menu.add(createBlankCassetteMenu(libraryDataModel, playerDataModel));
+                menu.add(createNotOnTapeMenuItem(main, libraryDataModel, playerDataModel));
+                menu.add(createYearMenuItem(main, libraryDataModel, playerDataModel));
                 menu.show(e.getComponent(), e.getX(), e.getY());
             }
         });
@@ -345,6 +350,8 @@ public class Main
                     findMissingMenuItem.setToolTipText(missing == 0 ? Texts.t("Every file of every cassette is in its place") : Texts.t("Look in a folder for music that was moved or converted, in all cassettes"));
                     menu.addSeparator();
                     menu.add(createBlankCassetteMenu(libraryDataModel, playerDataModel));
+                    menu.add(createNotOnTapeMenuItem(main, libraryDataModel, playerDataModel));
+                    menu.add(createYearMenuItem(main, libraryDataModel, playerDataModel));
                     menu.add(findMissingMenuItem);
 
                     findMissingMenuItem.addActionListener(new ActionListener()
@@ -481,8 +488,14 @@ public class Main
 
                 searchTarget[0] = -1;
 
+                // Fork: the sleep key. The side is over, so is the wish to sleep, and nothing turns.
+                boolean sleep = main.deckSettings.isSleep() && playerDataModel.getStatus() == Status.PLAY;
+
+                if (sleep)
+                    endSleep(main);
+
                 // Fork: auto reverse. Only at the end of the tape while playing, never after winding.
-                if (cassette != null && playerDataModel.getStatus() == Status.PLAY
+                if (!sleep && cassette != null && playerDataModel.getStatus() == Status.PLAY
                         && cassette.getTotalFrameCount() > 0 && cassette.getCurrentFrame() >= cassette.getTotalFrameCount()
                         && (autoReverse == DeckSettings.AutoReverse.LOOP || (autoReverse == DeckSettings.AutoReverse.ONCE && reversals[0] < 1)))
                 {
@@ -510,9 +523,12 @@ public class Main
                 // the motor stands still: winding ended here, and its timer went on ticking until the next key
                 rewinder.stop();
 
-                sounds.play(MechanicSounds.Sound.AUTO_STOP);
+                if (!sleep)
+                {
+                    sounds.play(MechanicSounds.Sound.AUTO_STOP);
 
-                main.playerButtonWidget.playClick();
+                    main.playerButtonWidget.playClick();
+                }
                 
                 playerDataModel.setStatus(Status.STOP);
                 
@@ -815,6 +831,12 @@ public class Main
             }
 
             @Override
+            public void onMiniKey()
+            {
+                main.setMini(true);
+            }
+
+            @Override
             public void onCaseKey()
             {
                 main.playerWidget.setCaseShown(!main.playerWidget.isCaseShown());
@@ -879,6 +901,14 @@ public class Main
         // Fork: media keys and media applet of the desktop
         main.mediaKeys = new MediaKeys(word -> onMediaKey(main, libraryDataModel, playerDataModel, word));
 
+        Timer sleepTimer = new Timer(250, e ->
+        {
+            tickSleep(main, libraryDataModel, playerDataModel);
+            tickPlayLog(libraryDataModel, playerDataModel);
+        });
+
+        sleepTimer.start();
+
         Timer mediaTimer = new Timer(400, e ->
         {
             // without a desktop that listens there is nothing to put together
@@ -933,9 +963,64 @@ public class Main
         Loudness.request(files, first != null);
     }
 
+    /** Fork: the music gets quieter over this many seconds before the sleep key stops the deck. */
+    static final public double SLEEP_FADE_SECONDS = 30;
+
     /**
-     * Fork: hands the keys of the deck to the tape sound of the player itself. It works only where there is
-     * no external tape machine, so that nobody hears two tapes in a row. Without a choice of tape it is type I.
+     * Fork: the sleep key, looked after a few times a second. While it is on and the deck plays, the music
+     * fades towards the end of the music of this side and the deck stops there without a noise. A side
+     * with no music on it ends at the end of the tape (see autoStop).
+     */
+    static public void tickSleep(MainWindow main, CassetteLibraryDataModel libraryDataModel, CassettePlayerDataModel playerDataModel)
+    {
+        Cassette cassette = libraryDataModel.getCurrentCassette();
+
+        if (!main.deckSettings.isSleep() || cassette == null || playerDataModel.getStatus() != Status.PLAY)
+        {
+            iamd.cassetteplayer.audio.SleepFade.set(1f);
+            return;
+        }
+
+        iamd.cassetteplayer.CassetteSide side = cassette.getCassetteSide(cassette.getCurrentSide());
+        double end = side.getMusicEndSeconds();
+
+        if (end <= 0)
+            end = side.getDurationSeconds();
+
+        double remaining = end - side.getPositionSeconds();
+
+        iamd.cassetteplayer.audio.SleepFade.set((float) (remaining / SLEEP_FADE_SECONDS));
+
+        if (remaining <= 0)
+        {
+            // the stop key, without the noises of the mechanism
+            main.mechanicSounds.setEnabled(false);
+            main.playerButtonWidget.setClickEnabled(false);
+
+            try
+            {
+                main.playerButtonWidget.doClick(Status.STOP);
+            }
+            finally
+            {
+                main.mechanicSounds.setEnabled(main.deckSettings.isSounds());
+                main.playerButtonWidget.setClickEnabled(main.deckSettings.isSounds());
+                endSleep(main);
+            }
+        }
+    }
+
+    static private void endSleep(MainWindow main)
+    {
+        main.deckSettings.setSleep(false);
+        iamd.cassetteplayer.audio.SleepFade.set(1f);
+        main.deckPanel.repaint();
+    }
+
+    /**
+     * Fork: hands the keys of the deck to the tape sound of the player itself. Where there is an external tape
+     * machine it makes TUBE only, and only while that machine is off, so that nobody hears two tapes in a row.
+     * Without a choice of tape it is type I.
      */
     static public void applyTapeStage(MainWindow main)
     {
@@ -946,11 +1031,408 @@ public class Main
         {
             case II: tape = iamd.cassetteplayer.audio.TapeStage.Tape.II; break;
             case IV: tape = iamd.cassetteplayer.audio.TapeStage.Tape.IV; break;
+            case TUBE: tape = iamd.cassetteplayer.audio.TapeStage.Tape.TUBE; break;
             default: tape = iamd.cassetteplayer.audio.TapeStage.Tape.I; break;
         }
 
-        iamd.cassetteplayer.audio.TapeStage.configure(
-                main.tapeMachine.getState() == iamd.cassetteplayer.audio.TapeMachine.State.MISSING && settings.isTapeStage(), tape, settings.isDolby());
+        iamd.cassetteplayer.audio.TapeMachine.State machine = main.tapeMachine.getState();
+        // With an external tape machine only TUBE is made here, and only while that machine is off and at rest.
+        boolean here = machine == iamd.cassetteplayer.audio.TapeMachine.State.MISSING
+                || (machine == iamd.cassetteplayer.audio.TapeMachine.State.OFF && settings.getTapeType() == iamd.cassetteplayer.model.DeckSettings.TapeType.TUBE);
+
+        iamd.cassetteplayer.audio.TapeStage.configure(here && settings.isTapeStage(), tape, settings.isDolby());
+    }
+
+    // ------------------------------------------------------------ music folder, not on a cassette yet, mixtape
+
+    /** Fork: one side of the mixtape of the week, in seconds. Two of them make a C90. */
+    static final public double MIXTAPE_SIDE_SECONDS = 45 * 60;
+
+    /** Fork: so many files are opened at once to learn their length. Each costs a short run of ffprobe. */
+    static final public int MIXTAPE_THREADS = 4;
+
+    /** Fork: how long a file plays, in seconds. 0 if it cannot be read. */
+    static public double getSeconds(CassettePlayerDataModel playerDataModel, File file)
+    {
+        try
+        {
+            return iamd.cassetteplayer.audio.MP3FilePlayerWrapper.readFile(playerDataModel, file).trackLength;
+        }
+        catch (Exception | LinkageError e)
+        {
+            return 0;
+        }
+    }
+
+    /** Fork: lengths that were read in this run of the player, by path, size and date of the file. */
+    static final private java.util.Map<String, Double> knownSeconds = new java.util.concurrent.ConcurrentHashMap<String, Double>();
+
+    /** Fork: the same as getSeconds, but a file is opened only once while the player runs and stays as it is. */
+    static public double getSecondsOnce(CassettePlayerDataModel playerDataModel, File file)
+    {
+        return knownSeconds.computeIfAbsent(file.getAbsolutePath() + "|" + file.length() + "|" + file.lastModified(), key -> getSeconds(playerDataModel, file));
+    }
+
+    /** Fork: the name of the mixtape of a week, "Week 53 / 2026". Weeks are counted as the calendar on the wall does (ISO 8601). */
+    static public String getMixtapeName(java.time.LocalDate day)
+    {
+        return Texts.t("Week %d / %d", day.get(java.time.temporal.IsoFields.WEEK_OF_WEEK_BASED_YEAR), day.get(java.time.temporal.IsoFields.WEEK_BASED_YEAR));
+    }
+
+    /** Fork: draw number <code>draw</code> of a week. The same week and number give the same mixtape. */
+    static public long getMixtapeSeed(java.time.LocalDate day, long draw)
+    {
+        return (day.get(java.time.temporal.IsoFields.WEEK_BASED_YEAR) * 100L + day.get(java.time.temporal.IsoFields.WEEK_OF_WEEK_BASED_YEAR)) * 1000L + draw;
+    }
+
+    /**
+     * Fork: a cassette of these files in this order, split into two sides of about the same playing time.
+     * Files that cannot be read are left out and returned in <code>skipped</code>. Null if none can be read.
+     */
+    static public Cassette createCassette(CassettePlayerDataModel playerDataModel, String name, List<File> files, List<File> skipped) throws Exception
+    {
+        List<File> readable = new ArrayList<File>();
+        List<Double> lengths = new ArrayList<Double>();
+
+        for (File file : files)
+        {
+            double seconds = getSeconds(playerDataModel, file);
+
+            if (seconds > 0)
+            {
+                readable.add(file);
+                lengths.add(seconds);
+            }
+            else if (skipped != null)
+                skipped.add(file);
+        }
+
+        if (readable.isEmpty())
+            return null;
+
+        double[] seconds = new double[lengths.size()];
+
+        for (int i = 0; i < seconds.length; i ++)
+            seconds[i] = lengths.get(i);
+
+        int onA = iamd.cassetteplayer.model.MusicFolder.split(seconds);
+
+        return Cassette.createFromSides(playerDataModel, name, readable.subList(0, onA), readable.subList(onA, readable.size()));
+    }
+
+    /** Fork: the window with the music of the music folder that is on no cassette yet. */
+    static private void showNotOnTape(final MainWindow main, final CassetteLibraryDataModel libraryDataModel, final CassettePlayerDataModel playerDataModel)
+    {
+        // one window at a time: asked for again, the open one comes to the front
+        if (notOnTapeDialog != null && notOnTapeDialog.isDisplayable())
+        {
+            notOnTapeDialog.setVisible(true);
+            notOnTapeDialog.toFront();
+
+            return;
+        }
+
+        final javax.swing.JDialog dialog = iamd.cassetteplayer.ui.MusicFolderPanel.showDialog(javax.swing.SwingUtilities.getWindowAncestor(main), libraryDataModel::getCassettes, new iamd.cassetteplayer.ui.MusicFolderPanel.Actions()
+        {
+            @Override
+            public File chooseFolder()
+            {
+                File start = iamd.cassetteplayer.model.MusicFolder.getStored();
+
+                while (start != null && !start.isDirectory())
+                    start = start.getParentFile();
+
+                if (start == null)
+                    start = iamd.cassetteplayer.model.MusicFolder.suggest(libraryDataModel.getCassettes());
+
+                javax.swing.JFileChooser chooser = new javax.swing.JFileChooser(start);
+
+                chooser.setFileSelectionMode(javax.swing.JFileChooser.DIRECTORIES_ONLY);
+                chooser.setDialogTitle(Texts.t("The folder where your music is (with its subfolders)"));
+
+                // the folder the chooser opens in is the proposal: "Open" without a click takes it
+                if (start != null)
+                    chooser.setSelectedFile(start);
+
+                return chooser.showOpenDialog(java.awt.KeyboardFocusManager.getCurrentKeyboardFocusManager().getActiveWindow()) == javax.swing.JFileChooser.APPROVE_OPTION
+                        ? chooser.getSelectedFile() : null;
+            }
+
+            @Override
+            public boolean makeCassette(List<File> files)
+            {
+                java.awt.Window window = java.awt.KeyboardFocusManager.getCurrentKeyboardFocusManager().getActiveWindow();
+                Object name = javax.swing.JOptionPane.showInputDialog(window, Texts.t("Name of the cassette"), Texts.t("Make a cassette of the selection"),
+                        javax.swing.JOptionPane.PLAIN_MESSAGE, null, null, Texts.t("Mixtape"));
+
+                if (name == null)
+                    return false;
+
+                return add(window, name.toString().trim().isEmpty() ? Texts.t("Mixtape") : name.toString().trim(), files);
+            }
+
+            @Override
+            public boolean mixtape(final List<File> candidates)
+            {
+                final java.time.LocalDate today = java.time.LocalDate.now();
+                java.awt.Window window = java.awt.KeyboardFocusManager.getCurrentKeyboardFocusManager().getActiveWindow();
+                iamd.cassetteplayer.model.MusicFolder.Mix mix = iamd.cassetteplayer.ui.MixtapePanel.showDialog(window, getMixtapeName(today),
+                        (draw, progress) -> iamd.cassetteplayer.model.MusicFolder.mix(candidates, getMixtapeSeed(today, draw), MIXTAPE_SIDE_SECONDS,
+                                file -> getSecondsOnce(playerDataModel, file), progress, MIXTAPE_THREADS));
+
+                if (mix == null)
+                    return false;
+
+                try
+                {
+                    libraryDataModel.addCassette(Cassette.createFromSides(playerDataModel, getMixtapeName(today), mix.sideA, mix.sideB));
+
+                    return true;
+                }
+                catch (Exception e)
+                {
+                    ErrorMessage.showErrorMessage(e);
+
+                    return false;
+                }
+            }
+
+            private boolean add(java.awt.Window window, String name, List<File> files)
+            {
+                List<File> skipped = new ArrayList<File>();
+
+                if (window != null)
+                    window.setCursor(java.awt.Cursor.getPredefinedCursor(java.awt.Cursor.WAIT_CURSOR));
+
+                try
+                {
+                    Cassette cassette = createCassette(playerDataModel, name, files, skipped);
+
+                    if (cassette != null)
+                        libraryDataModel.addCassette(cassette);
+
+                    if (!skipped.isEmpty())
+                        javax.swing.JOptionPane.showMessageDialog(window, (cassette == null ? Texts.t("No cassette was made.") + " " : "")
+                                + (skipped.size() == 1 ? Texts.t("1 file could not be read and was left out: %s", skipped.get(0).getName())
+                                        : Texts.t("%d files could not be read and were left out, the first: %s", skipped.size(), skipped.get(0).getName())),
+                                Texts.t("Make a cassette of the selection"), javax.swing.JOptionPane.WARNING_MESSAGE);
+
+                    return cassette != null;
+                }
+                catch (Exception e)
+                {
+                    ErrorMessage.showErrorMessage(e);
+
+                    return false;
+                }
+                finally
+                {
+                    if (window != null)
+                        window.setCursor(java.awt.Cursor.getDefaultCursor());
+                }
+            }
+        });
+
+        // whatever puts a cassette on the shelf or takes one away, the list follows
+        final CassetteLibraryDataModel.Listener follower = new CassetteLibraryDataModel.Listener()
+        {
+            @Override
+            public void onCasseteListUpdated()
+            {
+                SwingUtilities.invokeLater(() ->
+                {
+                    if (dialog.isDisplayable())
+                        ((iamd.cassetteplayer.ui.MusicFolderPanel) dialog.getContentPane()).refresh();
+                });
+            }
+
+            @Override
+            public void onCasseteClicked(MouseEvent e, Cassette cassette) { }
+        };
+
+        libraryDataModel.addListener(follower);
+        dialog.addWindowListener(new java.awt.event.WindowAdapter()
+        {
+            @Override
+            public void windowClosed(java.awt.event.WindowEvent e)
+            {
+                // not from within a notification of the library, which walks through its listeners
+                SwingUtilities.invokeLater(() -> libraryDataModel.removeListener(follower));
+
+                notOnTapeDialog = null;
+            }
+        });
+
+        notOnTapeDialog = dialog;
+    }
+
+    static private javax.swing.JDialog notOnTapeDialog = null;
+
+    // ------------------------------------------------------------ your year on tape
+
+    /** Fork: what was listened to, written down track by track. */
+    static final public iamd.cassetteplayer.model.PlayLog playLog = new iamd.cassetteplayer.model.PlayLog(iamd.cassetteplayer.model.PlayLog.getDefaultStore());
+
+    static
+    {
+        // the track that plays when the player is ended from outside is written down too
+        Runtime.getRuntime().addShutdownHook(new Thread(playLog::flush, "playlog"));
+    }
+
+    /** Fork: tells the listening diary what the deck does. Called a few times a second. */
+    static public void tickPlayLog(CassetteLibraryDataModel libraryDataModel, CassettePlayerDataModel playerDataModel)
+    {
+        Cassette cassette = libraryDataModel.getCurrentCassette();
+        boolean playing = cassette != null && playerDataModel.getStatus() == Status.PLAY;
+        File file = null;
+        String name = "", sideName = "", artist = "", title = "";
+        double length = 0;
+
+        if (playing)
+        {
+            try
+            {
+                iamd.cassetteplayer.CassetteSide side = cassette.getCassetteSide(cassette.getCurrentSide());
+                ArrayList<iamd.cassetteplayer.audio.MP3FilePlayerWrapper> players = side.getAudioPlayers();
+
+                name = iamd.cassetteplayer.ui.CassetteLibraryWidget.nameOf(cassette);
+                sideName = cassette.getCurrentSide().name();
+
+                if (!players.isEmpty())
+                {
+                    iamd.cassetteplayer.audio.MP3FilePlayerWrapper player = players.get(side.getCurrentTrackIndex());
+
+                    // blank tape and a file that is gone are not music
+                    if (player.file != null && !player.isMissing())
+                    {
+                        file = player.file;
+                        artist = player.getArtist();
+                        title = player.getTitle();
+                        length = player.getTrackLength();
+                    }
+                }
+            }
+            catch (RuntimeException e)
+            {
+                // a track that cannot say what it is counts as none
+                file = null;
+            }
+        }
+
+        playLog.tick(playing, name, sideName, file, artist, title, length, System.nanoTime(), System.currentTimeMillis());
+    }
+
+    /**
+     * Fork: the tracks of a list that go on a cassette of two sides, in the order of the list: every track
+     * that is still there and still fits. Returns them; what was left out because it is gone goes into <code>gone</code>.
+     */
+    static public List<File> getBestOf(CassettePlayerDataModel playerDataModel, List<File> files, double sideSeconds, List<File> gone)
+    {
+        List<File> chosen = new ArrayList<File>();
+        double total = 0;
+
+        for (File file : files)
+        {
+            double seconds = file.isFile() ? getSecondsOnce(playerDataModel, file) : 0;
+
+            if (!(seconds > 0))
+            {
+                gone.add(file);
+                continue;
+            }
+
+            // a single track never fills more than one side
+            if (seconds <= sideSeconds && total + seconds <= 2 * sideSeconds)
+            {
+                chosen.add(file);
+                total += seconds;
+            }
+        }
+
+        return chosen;
+    }
+
+    static private javax.swing.JDialog yearDialog = null;
+
+    /** Fork: the window that adds up what was listened to in a year. */
+    static private void showYear(final MainWindow main, final CassetteLibraryDataModel libraryDataModel, final CassettePlayerDataModel playerDataModel)
+    {
+        // one window at a time: asked for again, the open one comes to the front with fresh numbers
+        if (yearDialog != null && yearDialog.isDisplayable())
+        {
+            ((iamd.cassetteplayer.ui.YearPanel) yearDialog.getContentPane()).refresh();
+            yearDialog.setVisible(true);
+            yearDialog.toFront();
+
+            return;
+        }
+
+        yearDialog = iamd.cassetteplayer.ui.YearPanel.showDialog(SwingUtilities.getWindowAncestor(main), () ->
+        {
+            // the track that is playing belongs to the numbers
+            playLog.flush();
+
+            return iamd.cassetteplayer.model.PlayLog.read(playLog.getStore());
+        }, java.time.ZoneId.systemDefault(), java.time.LocalDate.now().getYear(), (year, tracks) ->
+        {
+            java.awt.Window window = java.awt.KeyboardFocusManager.getCurrentKeyboardFocusManager().getActiveWindow();
+            String title = Texts.t("Make a cassette of the most played");
+
+            if (window != null)
+                window.setCursor(java.awt.Cursor.getPredefinedCursor(java.awt.Cursor.WAIT_CURSOR));
+
+            try
+            {
+                List<File> gone = new ArrayList<File>(), skipped = new ArrayList<File>();
+                List<File> chosen = getBestOf(playerDataModel, tracks, MIXTAPE_SIDE_SECONDS, gone);
+                Cassette cassette = chosen.isEmpty() ? null : createCassette(playerDataModel, Texts.t("Best of %d", year), chosen, skipped);
+
+                if (cassette != null)
+                    libraryDataModel.addCassette(cassette);
+
+                if (cassette == null)
+                    javax.swing.JOptionPane.showMessageDialog(window, Texts.t("No cassette was made.") + " " + Texts.t("None of these tracks is where it was."), title, javax.swing.JOptionPane.WARNING_MESSAGE);
+                else
+                    javax.swing.JOptionPane.showMessageDialog(window, Texts.t("The cassette \"%s\" is on the shelf.", Texts.t("Best of %d", year))
+                            + (gone.isEmpty() ? "" : " " + (gone.size() == 1 ? Texts.t("1 track is not where it was and was left out.") : Texts.t("%d tracks are not where they were and were left out.", gone.size()))),
+                            title, javax.swing.JOptionPane.INFORMATION_MESSAGE);
+
+                return cassette != null;
+            }
+            catch (Exception e)
+            {
+                ErrorMessage.showErrorMessage(e);
+
+                return false;
+            }
+            finally
+            {
+                if (window != null)
+                    window.setCursor(java.awt.Cursor.getDefaultCursor());
+            }
+        });
+    }
+
+    /** Fork: the entry of the shelf menus that opens the window above. */
+    static private JMenuItem createYearMenuItem(final MainWindow main, final CassetteLibraryDataModel libraryDataModel, final CassettePlayerDataModel playerDataModel)
+    {
+        JMenuItem item = new JMenuItem(Texts.t("Your year on tape..."));
+
+        item.setToolTipText(Texts.t("What you listened to this year: how long, which tracks most often, which cassettes longest"));
+        item.addActionListener(e -> showYear(main, libraryDataModel, playerDataModel));
+
+        return item;
+    }
+
+    /** Fork: the entry of the shelf menus that opens the window above. */
+    static private JMenuItem createNotOnTapeMenuItem(final MainWindow main, final CassetteLibraryDataModel libraryDataModel, final CassettePlayerDataModel playerDataModel)
+    {
+        JMenuItem item = new JMenuItem(Texts.t("Not on a cassette yet..."));
+
+        item.setToolTipText(Texts.t("The music of your music folder that is on no cassette, to make cassettes or a mixtape of the week from"));
+        item.addActionListener(e -> showNotOnTape(main, libraryDataModel, playerDataModel));
+
+        return item;
     }
 
     /** Fork: the menu that puts a blank cassette of one of the usual lengths on the shelf. */
@@ -1235,6 +1717,7 @@ public class Main
             {
                 // Fork: a running take is finished and put on its cassette before the library is stored
                 main.recorder.stopAndWait();
+                playLog.flush();
                 CassetteLibrarySerialization.save(libraryDataModel);
             }
         });
@@ -1296,6 +1779,11 @@ public class Main
 					else if (e.getKeyCode() == KeyEvent.VK_I || e.getKeyCode() == KeyEvent.VK_INSERT)
 					{
 						main.playerWidget.setCaseShown(!main.playerWidget.isCaseShown());
+					}
+					else if (e.getKeyCode() == KeyEvent.VK_M)
+					{
+						// Fork: the mini player and back
+						main.setMini(!main.isMini());
 					}
 					else if (e.getKeyCode() == KeyEvent.VK_R)
 					{

@@ -62,6 +62,9 @@ public class DeckPanel extends JComponent
 
         /** The find key: search a track in all cassettes. */
         default public void onFindKey() { }
+
+        /** The mini key: show the player as a small window that stays on top. */
+        default public void onMiniKey() { }
     }
 
     static final public int REF_WIDTH = 1004, REF_HEIGHT = 132;
@@ -1090,7 +1093,7 @@ public class DeckPanel extends JComponent
 
         for (final DeckSettings.AutoReverse mode : DeckSettings.AutoReverse.values())
         {
-            key(g2, x + mode.ordinal() * 52, y + 13, 50, 22, mode.name(), mode == autoReverse, true, tips[mode.ordinal()], new Runnable()
+            key(g2, x + mode.ordinal() * 42, y + 13, 40, 22, mode.name(), mode == autoReverse, true, tips[mode.ordinal()], new Runnable()
             {
                 @Override
                 public void run()
@@ -1101,11 +1104,24 @@ public class DeckPanel extends JComponent
             });
         }
 
+        label(g2, "SLEEP", x + 130, y + 9);
+
+        key(g2, x + 130, y + 13, 38, 22, "ZZZ", this.settings.isSleep(), true,
+                "Sleep: the deck stops when the music of this side ends, whatever auto reverse says. The last half minute gets quieter, and the stop makes no noise. Switches itself off afterwards", new Runnable()
+        {
+            @Override
+            public void run()
+            {
+                settings.setSleep(!settings.isSleep());
+                fireSettingsChanged();
+            }
+        });
+
         label(g2, "TRACK SEARCH", x + 176, y + 9);
 
         for (final int direction : new int[] { -1, 1 })
         {
-            key(g2, x + 176 + (direction < 0 ? 0 : 46), y + 13, 44, 22, direction < 0 ? "<<" : ">>", false, true,
+            key(g2, x + 176 + (direction < 0 ? 0 : 38), y + 13, 36, 22, direction < 0 ? "<<" : ">>", false, true,
                     direction < 0 ? "Track search back: winds to the start of this track, pressed again to the one before (Page Up)"
                                   : "Track search forward: winds to the start of the next track and plays (Page Down)",
                     new Runnable()
@@ -1118,6 +1134,18 @@ public class DeckPanel extends JComponent
                         }
                     });
         }
+
+        label(g2, "SIZE", x + 254, y + 9);
+
+        key(g2, x + 254, y + 13, 28, 22, "MINI", false, true, "Mini player: a small window that stays on top of the others, with the cassette, the track, two meters and the transport keys (key M)", new Runnable()
+        {
+            @Override
+            public void run()
+            {
+                for (Listener listener : listeners)
+                    listener.onMiniKey();
+            }
+        });
 
         label(g2, "MECH", x + 286, y + 9);
 
@@ -1360,6 +1388,8 @@ public class DeckPanel extends JComponent
             @Override
             public void run()
             {
+                // the tape sound of the player itself depends on whether the tape machine runs
+                fireSettingsChanged();
                 repaint();
 
                 String error = tapeMachine.getLastError();
@@ -1372,9 +1402,15 @@ public class DeckPanel extends JComponent
 
     private void applyTapeSound(DeckSettings.TapeType before)
     {
+        this.applyTapeSound(before, null);
+    }
+
+    /** @param resume whether the tape machine runs afterwards, null: as before */
+    private void applyTapeSound(DeckSettings.TapeType before, Boolean resume)
+    {
         if (this.tapeMachine.getState() != TapeMachine.State.MISSING && this.tapeMachine.hasSettings())
         {
-            this.tapeMachine.applySound(before, this.settings.getTapeType(), this.settings.isDolby(), new Runnable()
+            this.tapeMachine.applySound(before, this.settings.getTapeType(), this.settings.isDolby(), resume, new Runnable()
             {
                 @Override
                 public void run()
@@ -1410,19 +1446,20 @@ public class DeckPanel extends JComponent
 
         label(g2, "TAPE", x + 100, y + 9);
 
-        String[] names = { "CONF", "I", "II", "IV" };
+        String[] names = { "CONF", "I", "II", "IV", "TUBE" };
         String[] tips = {
                 "(off) Tape: the settings file of an external tape machine. There is none here",
                 "Tape type I, normal: warm, saturates early, soft treble",
                 "Tape type II, chrome: clearer, less saturation",
-                "Tape type IV, metal: clearest, least saturation" };
+                "Tape type IV, metal: clearest, least saturation",
+                "Tube: only the warmth, as from a valve stage. Saturation and a little more bass, no hiss, nothing wavers, full treble" };
         // without a choice the tape is type I
         final DeckSettings.TapeType chosen = this.settings.getTapeType() == DeckSettings.TapeType.CONF ? DeckSettings.TapeType.I : this.settings.getTapeType();
         double left = x + 100;
 
         for (final DeckSettings.TapeType type : DeckSettings.TapeType.values())
         {
-            double width = type == DeckSettings.TapeType.CONF ? 46 : 32;
+            double width = tapeKeyWidth(type);
 
             key(g2, left, y + 13, width, 22, names[type.ordinal()], on && chosen == type, on && type != DeckSettings.TapeType.CONF, tips[type.ordinal()], new Runnable()
             {
@@ -1437,10 +1474,12 @@ public class DeckPanel extends JComponent
             left += width + 2;
         }
 
-        label(g2, "DOLBY NR", x + 256, y + 9);
+        boolean hisses = on && chosen != DeckSettings.TapeType.TUBE;
 
-        key(g2, x + 256, y + 13, 50, 22, this.settings.isDolby() ? "ON" : "OFF", this.settings.isDolby() && on, on,
-                "Noise reduction: on takes the hiss of the tape away, off lets it hiss", new Runnable()
+        label(g2, "DOLBY NR", x + 268, y + 9);
+
+        key(g2, x + 268, y + 13, 50, 22, this.settings.isDolby() ? "ON" : "OFF", this.settings.isDolby() && hisses, hisses,
+                "Noise reduction: on takes the hiss of the tape away, off lets it hiss. Works with tape type I, II or IV.", new Runnable()
         {
             @Override
             public void run()
@@ -1449,6 +1488,18 @@ public class DeckPanel extends JComponent
                 fireSettingsChanged();
             }
         });
+    }
+
+    /** The keys of the tape switch share one row with the noise reduction, so the two with a word on them are wider. */
+    static private double tapeKeyWidth(DeckSettings.TapeType type)
+    {
+        switch (type)
+        {
+            case CONF:
+            case TUBE: return 40;
+            case I: return 24;
+            default: return 26;
+        }
     }
 
     /** Second row: the tape machine, a program of its own that this deck only switches. */
@@ -1465,6 +1516,10 @@ public class DeckPanel extends JComponent
 
         boolean idle = state == TapeMachine.State.ON || state == TapeMachine.State.OFF;
         boolean blink = (System.nanoTime() / 300_000_000L) % 2 == 0;
+        // TUBE is made by the player itself while the tape machine is off. Then the key switches that sound.
+        // Should the tape machine run all the same (switched on elsewhere), the key switches it off first.
+        final boolean tube = this.settings.getTapeType() == DeckSettings.TapeType.TUBE && state == TapeMachine.State.OFF;
+        final boolean tubeOn = tube && this.settings.isTapeStage();
 
         label(g2, "TAPE MACHINE", x, y + 9);
 
@@ -1476,14 +1531,25 @@ public class DeckPanel extends JComponent
             tip = "Tape machine: working ...";
         else if (this.tapeMachine.getLastError() != null)
             tip = "Tape machine: " + this.tapeMachine.getLastError();
+        else if (tube)
+            tip = "Tube " + (tubeOn ? "on" : "off") + ": the warmth comes from the player itself, the tape machine rests";
         else
             tip = "Tape machine " + (state == TapeMachine.State.ON ? "on" : "off") + ": sends the sound through a tape simulation (also that of the other programs it takes care of)";
 
-        key(g2, x, y + 13, 70, 22, state == TapeMachine.State.ON ? "ON" : state == TapeMachine.State.BUSY ? "..." : "OFF", state == TapeMachine.State.ON, available && idle, tip, new Runnable()
+        boolean lit = state == TapeMachine.State.ON || tubeOn;
+
+        key(g2, x, y + 13, 70, 22, lit ? "ON" : state == TapeMachine.State.BUSY ? "..." : "OFF", lit, available && idle, tip, new Runnable()
         {
             @Override
             public void run()
             {
+                if (tube)
+                {
+                    settings.setTapeStage(!tubeOn);
+                    fireSettingsChanged();
+                    return;
+                }
+
                 tapeMachine.switchTo(state != TapeMachine.State.ON, new Runnable()
                 {
                     @Override
@@ -1496,26 +1562,28 @@ public class DeckPanel extends JComponent
         });
 
         lamp(g2, x + 76, y + 20, state == TapeMachine.State.BUSY ? AMBER : this.tapeMachine.getLastError() != null ? RED : GREEN,
-                state == TapeMachine.State.ON || (state == TapeMachine.State.BUSY && blink) || (available && this.tapeMachine.getLastError() != null));
+                state == TapeMachine.State.ON || tubeOn || (state == TapeMachine.State.BUSY && blink) || (available && this.tapeMachine.getLastError() != null));
 
         boolean sound = available && idle && this.tapeMachine.hasSettings();
 
         label(g2, "TAPE", x + 100, y + 9);
 
-        String[] names = { "CONF", "I", "II", "IV" };
+        String[] names = { "CONF", "I", "II", "IV", "TUBE" };
         String[] tips = {
                 "Tape: the sound as the settings file of the tape machine says, the player changes nothing",
                 "Tape type I, normal: warm, saturates early, soft treble",
                 "Tape type II, chrome: clearer, less saturation",
-                "Tape type IV, metal: clearest, least saturation" };
+                "Tape type IV, metal: clearest, least saturation",
+                "Tube: only the warmth, as from a valve stage. Saturation and a little more bass, no hiss, nothing wavers, full treble" };
         double left = x + 100;
 
         for (final DeckSettings.TapeType type : DeckSettings.TapeType.values())
         {
-            double width = type == DeckSettings.TapeType.CONF ? 46 : 32;
+            double width = tapeKeyWidth(type);
 
             key(g2, left, y + 13, width, 22, names[type.ordinal()], this.settings.getTapeType() == type, sound,
-                    tips[type.ordinal()] + (sound ? ". A running tape machine restarts, a short gap in the sound." : ""), new Runnable()
+                    tips[type.ordinal()] + (!sound ? "" : type == DeckSettings.TapeType.TUBE ? ". The player makes it itself and switches the tape machine off for it."
+                            : ". A running tape machine restarts, a short gap in the sound."), new Runnable()
                     {
                         @Override
                         public void run()
@@ -1525,20 +1593,33 @@ public class DeckPanel extends JComponent
                             if (before == type)
                                 return;
 
+                            Boolean resume = null;
+
+                            if (type == DeckSettings.TapeType.TUBE)
+                            {
+                                // the warmth is on if the tape machine was
+                                settings.setTapeStage(state == TapeMachine.State.ON);
+                            }
+                            else if (before == DeckSettings.TapeType.TUBE)
+                            {
+                                // and the tape machine runs again if the warmth was on, or if it runs anyway
+                                resume = Boolean.valueOf(settings.isTapeStage() || state == TapeMachine.State.ON);
+                            }
+
                             settings.setTapeType(type);
                             fireSettingsChanged();
-                            applyTapeSound(before);
+                            applyTapeSound(before, resume);
                         }
                     });
 
             left += width + 2;
         }
 
-        boolean dolbyAvailable = sound && this.settings.getTapeType() != DeckSettings.TapeType.CONF;
+        boolean dolbyAvailable = sound && this.settings.getTapeType() != DeckSettings.TapeType.CONF && this.settings.getTapeType() != DeckSettings.TapeType.TUBE;
 
-        label(g2, "DOLBY NR", x + 256, y + 9);
+        label(g2, "DOLBY NR", x + 268, y + 9);
 
-        key(g2, x + 256, y + 13, 50, 22, this.settings.isDolby() ? "ON" : "OFF", this.settings.isDolby() && dolbyAvailable, dolbyAvailable,
+        key(g2, x + 268, y + 13, 50, 22, this.settings.isDolby() ? "ON" : "OFF", this.settings.isDolby() && dolbyAvailable, dolbyAvailable,
                 "Noise reduction: on takes the hiss of the tape away, off lets it hiss. Works with tape type I, II or IV.", new Runnable()
                 {
                     @Override

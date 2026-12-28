@@ -41,6 +41,10 @@ public class CassetteLibraryWidget extends GraphicsPanel
 
     /** Fork: true while the mouse is over a cassette, false over the free part of the shelf. */
     public boolean isOverCassette() { return this.hoverCassette != -1; }
+    /** Fork: where the tile after the last cassette was painted last, null while it is scrolled out of sight. */
+    private Shape newTileOutline = null;
+    /** Fork: true if this point is on the tile after the last cassette, which offers what the shelf can do. */
+    public boolean isOverNewTile(Point point) { return this.newTileOutline != null && point != null && this.newTileOutline.contains(point); }
     /** Where each cassette was painted last, by its number in the shelf. */
     final private java.util.Map<Integer, Shape> paintedOutlines = new java.util.HashMap<Integer, Shape>();
 
@@ -66,7 +70,7 @@ public class CassetteLibraryWidget extends GraphicsPanel
     }
 
     /** The name of a cassette as it stands under it: what is written on its label, both sides if they differ. */
-    static private String nameOf(Cassette cassette)
+    static public String nameOf(Cassette cassette)
     {
         String a = cassette.getCassetteSide(Side.A).getHeaderLine(), b = cassette.getCassetteSide(Side.B).getHeaderLine();
 
@@ -143,6 +147,9 @@ public class CassetteLibraryWidget extends GraphicsPanel
                     if (outline.getValue().contains(currentMouseLocation))
                         over = outline.getKey();
                 }
+
+                // Fork: the tile after the last cassette can be clicked, the hand says so
+                setCursor(over == -1 && isOverNewTile(currentMouseLocation) ? java.awt.Cursor.getPredefinedCursor(java.awt.Cursor.HAND_CURSOR) : java.awt.Cursor.getDefaultCursor());
 
                 if (forceHoverCassette == -1 && over == hoverCassette)
                     return;
@@ -280,6 +287,7 @@ public class CassetteLibraryWidget extends GraphicsPanel
         
         this.hoverCassette = -1;
         this.paintedOutlines.clear();
+        this.newTileOutline = null;
         
         Shape currentCassetteOutline = null;
         
@@ -372,7 +380,7 @@ public class CassetteLibraryWidget extends GraphicsPanel
                         
                         String message1 = Texts.t("Drag music files");
                         String message2 = Texts.t("to create a new cassette.");
-                        String message3 = Texts.t("Right-click for a blank cassette.");
+                        String message3 = Texts.t("Click here for more.");
                         
                         g2.setFont(font);
                         
@@ -399,7 +407,8 @@ public class CassetteLibraryWidget extends GraphicsPanel
                         
                         g2.setStroke(new BasicStroke(5f * strokeScale, BasicStroke.CAP_BUTT, BasicStroke.JOIN_ROUND, 10.0f, 
                                 new float[] { 30.f * strokeScale, 26.f * strokeScale }, 0f));
-                        g2.draw(tx2.createTransformedShape(border));
+                        this.newTileOutline = tx2.createTransformedShape(border);
+                        g2.draw(this.newTileOutline);
                     }
 
                     i ++;

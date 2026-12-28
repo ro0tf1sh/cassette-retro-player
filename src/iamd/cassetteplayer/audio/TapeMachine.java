@@ -230,6 +230,18 @@ public class TapeMachine
      */
     public void applySound(final TapeType before, final TapeType type, final boolean dolby, Runnable whenDone)
     {
+        this.applySound(before, type, dolby, null, whenDone);
+    }
+
+    /**
+     * The same with a say on whether the tape machine runs afterwards. TUBE is not a sound of the tape machine:
+     * the player makes it itself. So for TUBE the user's own sound goes back into the settings file and the
+     * tape machine stays off, and on the way back from TUBE the caller says whether it is to run.
+     *
+     * @param resume true or false: the tape machine runs afterwards or not. null: as it was before
+     */
+    public void applySound(final TapeType before, final TapeType type, final boolean dolby, final Boolean resume, Runnable whenDone)
+    {
         this.submit(new Job()
         {
             @Override
@@ -251,10 +263,13 @@ public class TapeMachine
 
                 Map<String, String> values = new LinkedHashMap<String, String>();
 
-                if (type == TapeType.CONF)
+                // At CONF and at TUBE the settings file holds the user's own sound
+                boolean ownBefore = before == TapeType.CONF || before == TapeType.TUBE;
+
+                if (type == TapeType.CONF || type == TapeType.TUBE)
                 {
-                    // Back to the user's own sound
-                    if (backupFile.isFile())
+                    // Back to the user's own sound. Coming from it there is nothing to bring back.
+                    if (backupFile.isFile() && !(ownBefore && type == TapeType.TUBE))
                     {
                         Map<String, String> own = read(backupFile);
 
@@ -268,7 +283,7 @@ public class TapeMachine
                 else
                 {
                     // Leaving the user's own sound: remember it
-                    if (before == TapeType.CONF || !backupFile.isFile())
+                    if (ownBefore || !backupFile.isFile())
                         Files.copy(settingsFile.toPath(), backupFile.toPath(), StandardCopyOption.REPLACE_EXISTING);
 
                     values.putAll(getPreset(type));
@@ -279,7 +294,9 @@ public class TapeMachine
                 if (!values.isEmpty())
                     write(settingsFile, values);
 
-                if (wasOn)
+                boolean run = type == TapeType.TUBE ? false : resume != null ? resume.booleanValue() : wasOn;
+
+                if (run)
                 {
                     int exit = execute(commandOn);
 

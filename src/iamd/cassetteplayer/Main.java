@@ -546,6 +546,8 @@ public class Main
             }
         });
         
+        main.deckPanel.setVolume(main.playerWidget.masterGainWidget.slider);
+
         main.playerWidget.masterGainWidget.slider.addChangeListener(new ChangeListener()
         {
             @Override

@@ -26,6 +26,18 @@ public class CustomJButton extends JButton
     
     boolean mousePressed = false;
 
+    // Fork: drawn as a key of the transport row once it knows its symbol (see TransportKey)
+    private TransportKey.Symbol symbol = null;
+    private String keyName = null;
+    private java.awt.Color light = null;
+
+    public void setKey(TransportKey.Symbol symbol, String keyName, java.awt.Color light)
+    {
+        this.symbol = symbol;
+        this.keyName = keyName;
+        this.light = light;
+    }
+
     private void initialize()
     {
         this.addMouseListener(new MouseListener()
@@ -63,6 +75,13 @@ public class CustomJButton extends JButton
     @Override
     public void paint(Graphics g)
     {
+        if (this.symbol != null)
+        {
+            TransportKey.paint(this, g, this.isSelected() || mousePressed, this.symbol, this.keyName, this.light);
+
+            return;
+        }
+
         g.clearRect(0, 0, getWidth(), getHeight());
         
         BufferedImage buttonImage = this.isSelected() || mousePressed ? CustomJToggleButton.BUTTON_PRESSED_IMAGE : CustomJToggleButton.BUTTON_IMAGE;

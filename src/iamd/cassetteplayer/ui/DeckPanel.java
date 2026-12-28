@@ -64,7 +64,7 @@ public class DeckPanel extends JComponent
         default public void onFindKey() { }
     }
 
-    static final public int REF_WIDTH = 960, REF_HEIGHT = 132;
+    static final public int REF_WIDTH = 1004, REF_HEIGHT = 132;
     static final private double MIN_SCALE = 0.45, MAX_SCALE = 1.35;
 
     /** Level that puts the needle on 0 VU, in dB below full scale. Loud modern masters sit around here. */
@@ -169,6 +169,14 @@ public class DeckPanel extends JComponent
                 if (!SwingUtilities.isLeftMouseButton(e))
                     return;
 
+                if (overVolume(e))
+                {
+                    volumeHeld = true;
+                    setVolumeAt(e);
+
+                    return;
+                }
+
                 Hit hit = findHit(e);
 
                 if (hit != null && hit.action != null)
@@ -179,6 +187,38 @@ public class DeckPanel extends JComponent
                     hit.action.run();
                     repaint();
                 }
+            }
+        });
+
+        this.addMouseListener(new MouseAdapter()
+        {
+            @Override
+            public void mouseReleased(MouseEvent e)
+            {
+                volumeHeld = false;
+            }
+        });
+
+        this.addMouseMotionListener(new java.awt.event.MouseMotionAdapter()
+        {
+            @Override
+            public void mouseDragged(MouseEvent e)
+            {
+                if (volumeHeld)
+                    setVolumeAt(e);
+            }
+        });
+
+        this.addMouseWheelListener(new java.awt.event.MouseWheelListener()
+        {
+            @Override
+            public void mouseWheelMoved(java.awt.event.MouseWheelEvent e)
+            {
+                // over the fader the wheel moves it; anywhere else on the panel the wheel is passed on untouched
+                if (volume != null && overVolume(e))
+                    volume.setValue(volume.getValue() - (int) Math.round(2 * e.getPreciseWheelRotation()));
+                else if (getParent() != null)
+                    getParent().dispatchEvent(SwingUtilities.convertMouseEvent(DeckPanel.this, e, getParent()));
             }
         });
 
@@ -286,7 +326,7 @@ public class DeckPanel extends JComponent
         StringBuilder state = new StringBuilder();
         Cassette cassette = this.libraryDataModel.getCurrentCassette();
 
-        state.append(this.playerDataModel.getStatus()).append('|').append(this.getWidth()).append('|');
+        state.append(this.playerDataModel.getStatus()).append('|').append(this.getWidth()).append('|').append(this.volume != null ? this.volume.getValue() : -1).append('|');
 
         if (cassette != null)
         {
@@ -517,6 +557,7 @@ public class DeckPanel extends JComponent
             paintCounter(g2, 16, 8);
             paintDisplay(g2, 540, 8, 404, 30);
             paintSwitches(g2, 540, 44, 404);
+            paintVolume(g2, 954, 8, 38, 116);
         }
         finally
         {
@@ -1128,6 +1169,113 @@ public class DeckPanel extends JComponent
 
         paintTapeMachine(g2, x, y + 44);
         paintRecord(g2, x + 330, y + 44);
+    }
+
+    // ---------------------------------------------------------------- volume
+
+    // Fork: the volume as a fader on the panel. It moves the same slider as the mouse wheel over the cassette.
+    // The place of a fader at the right end of the deck follows Cassette Retro Player 0.2.0 by Ismael Aguilera
+    // (Apache-2.0); the drawing code is written for this fork.
+    private javax.swing.JSlider volume = null;
+    private boolean volumeHeld = false;
+    /** Where the cap of the fader can travel, in the units of the panel: x, top, width, travel. */
+    private double[] volumeTrack = null;
+
+    /** The slider that holds the volume. Without one the panel has no fader. */
+    public void setVolume(javax.swing.JSlider volume)
+    {
+        this.volume = volume;
+
+        volume.addChangeListener(new javax.swing.event.ChangeListener()
+        {
+            @Override
+            public void stateChanged(javax.swing.event.ChangeEvent e)
+            {
+                repaint();
+            }
+        });
+    }
+
+    private boolean overVolume(MouseEvent e)
+    {
+        if (this.volume == null || this.volumeTrack == null)
+            return false;
+
+        double x = (e.getX() - this.offsetX) / this.scale, y = e.getY() / this.scale;
+
+        return x >= this.volumeTrack[0] && x <= this.volumeTrack[0] + this.volumeTrack[2] && y >= this.volumeTrack[1] - 10 && y <= this.volumeTrack[1] + this.volumeTrack[3] + 10;
+    }
+
+    private void setVolumeAt(MouseEvent e)
+    {
+        if (this.volume == null || this.volumeTrack == null)
+            return;
+
+        double share = 1 - (e.getY() / this.scale - this.volumeTrack[1]) / this.volumeTrack[3];
+        int range = this.volume.getMaximum() - this.volume.getMinimum();
+
+        this.volume.setValue(this.volume.getMinimum() + (int) Math.round(Math.max(0, Math.min(1, share)) * range));
+    }
+
+    /** The fader for the volume with its scale, at the right end of the panel. */
+    private void paintVolume(Graphics2D g2, double x, double y, double width, double height)
+    {
+        if (this.volume == null)
+            return;
+
+        int range = Math.max(1, this.volume.getMaximum() - this.volume.getMinimum());
+        double share = 1. * (this.volume.getValue() - this.volume.getMinimum()) / range;
+        double top = y + 22, travel = height - 48, middle = x + width / 2;
+
+        this.volumeTrack = new double[] { x, top, width, travel };
+
+        g2.setFont(font(9, true));
+        label(g2, "VOL", middle - g2.getFontMetrics().stringWidth("VOL") / 2., y + 9);
+
+        // the scale: a line for every fifth, longer at both ends and in the middle
+        g2.setStroke(new BasicStroke(1f));
+
+        for (int i = 0; i <= 10; i ++)
+        {
+            double tick = top + travel * i / 10, half = i % 5 == 0 ? 6 : 3.5;
+
+            g2.setColor(new Color(0, 0, 0, 110));
+            g2.draw(new Line2D.Double(middle - 7 - half, tick + 0.8, middle - 7, tick + 0.8));
+            g2.draw(new Line2D.Double(middle + 7, tick + 0.8, middle + 7 + half, tick + 0.8));
+            g2.setColor(TEXT_DIM);
+            g2.draw(new Line2D.Double(middle - 7 - half, tick, middle - 7, tick));
+            g2.draw(new Line2D.Double(middle + 7, tick, middle + 7 + half, tick));
+        }
+
+        // the slot the fader runs in
+        inset(g2, new RoundRectangle2D.Double(middle - 2.5, top - 5, 5, travel + 10, 5, 5), new Color(0x0c0d0e));
+
+        // the cap, with an amber line where it points
+        double cap = top + travel * (1 - share);
+        Shape body = new RoundRectangle2D.Double(middle - 12, cap - 7, 24, 14, 4, 4);
+
+        g2.setColor(new Color(0, 0, 0, 110));
+        g2.fill(new RoundRectangle2D.Double(middle - 12.6, cap - 6, 25.2, 16, 5, 5));
+        g2.setPaint(new GradientPaint(0, (float) (cap - 7), new Color(0x6a6d75), 0, (float) (cap + 7), new Color(0x2a2c31)));
+        g2.fill(body);
+        g2.setStroke(new BasicStroke(1.1f));
+        g2.setColor(KEY_DARK);
+        g2.draw(body);
+        g2.setStroke(new BasicStroke(1f));
+        g2.setColor(new Color(255, 255, 255, 60));
+        g2.draw(new Line2D.Double(middle - 9, cap - 5.6, middle + 9, cap - 5.6));
+        g2.setStroke(new BasicStroke(1.8f));
+        g2.setColor(AMBER);
+        g2.draw(new Line2D.Double(middle - 9, cap, middle + 9, cap));
+        g2.setStroke(new BasicStroke(1f));
+
+        String percent = Math.round(share * 100) + "%";
+
+        g2.setFont(font(9, true));
+        g2.setColor(TEXT);
+        g2.drawString(percent, (float) (middle - g2.getFontMetrics().stringWidth(percent) / 2.), (float) (y + height - 3));
+
+        this.hits.add(new Hit(new Rectangle2D.Double(x, top - 10, width, travel + 20), "Volume: drag the fader or turn the mouse wheel", null));
     }
 
     /** The recorder behind the record key. Without one the key stays dark. */

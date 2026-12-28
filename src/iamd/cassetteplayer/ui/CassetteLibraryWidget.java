@@ -16,8 +16,6 @@ import java.awt.event.MouseMotionAdapter;
 import java.awt.event.MouseWheelEvent;
 import java.awt.event.MouseWheelListener;
 import java.awt.geom.AffineTransform;
-import java.awt.geom.Area;
-import java.awt.geom.Rectangle2D;
 import java.awt.geom.RoundRectangle2D;
 import java.io.File;
 import java.util.prefs.Preferences;
@@ -52,7 +50,45 @@ public class CassetteLibraryWidget extends GraphicsPanel
     static final private String PREF_COLUMNS = "libraryColumns";
     final private Preferences preferences = Preferences.userNodeForPackage(CassetteLibraryWidget.class);
     private int columns = Math.max(MIN_COLUMNS, Math.min(MAX_COLUMNS, preferences.getInt(PREF_COLUMNS, DEFAULT_COLUMNS)));
-    /** Vertical scroll position in scene units (one cassette is CASSETTE_IMAGE_SIZE high). */
+    // Fork: every cassette sits in a tile of its own, with its name underneath. The idea of the tiles follows the
+    // shelf of Cassette Retro Player 0.2.0 by Ismael Aguilera (Apache-2.0); the drawing code is written for this fork.
+    /** Height of one row of the shelf in scene units: the cassette, made a little smaller, and its name below. */
+    static final private double ROW_HEIGHT = 600;
+    static final private double TILE_INSET = 14, TILE_ROUND = 44, CASSETTE_SCALE = 0.84, CASSETTE_TOP = 40, NAME_BASELINE = 540;
+    static final private Color TILE = new Color(58, 60, 66, 215), TILE_OVER = new Color(74, 77, 85, 235), TILE_EDGE = new Color(0, 0, 0, 120);
+    static final private Color TILE_LIGHT = new Color(0xffb000), NAME = new Color(0xd6d8dd), NAME_OVER = Color.WHITE, HINT = new Color(0xa9acb3);
+    static final private Font NAME_FONT = new Font(Font.SANS_SERIF, Font.PLAIN, 46);
+
+    static private Shape tile()
+    {
+        return new RoundRectangle2D.Double(TILE_INSET, TILE_INSET, CassettePainter.CASSETTE_IMAGE_SIZE.getWidth() - 2 * TILE_INSET,
+                ROW_HEIGHT - 2 * TILE_INSET, TILE_ROUND, TILE_ROUND);
+    }
+
+    /** The name of a cassette as it stands under it: what is written on its label, both sides if they differ. */
+    static private String nameOf(Cassette cassette)
+    {
+        String a = cassette.getCassetteSide(Side.A).getHeaderLine(), b = cassette.getCassetteSide(Side.B).getHeaderLine();
+
+        a = a == null ? "" : a.trim();
+        b = b == null ? "" : b.trim();
+
+        return a.isEmpty() ? b : b.isEmpty() || a.equals(b) ? a : a + " / " + b;
+    }
+
+    /** Shortens a text with an ellipsis until it fits. */
+    static private String fit(String text, java.awt.FontMetrics metrics, double room)
+    {
+        if (metrics.stringWidth(text) <= room)
+            return text;
+
+        while (text.length() > 1 && metrics.stringWidth(text + "\u2026") > room)
+            text = text.substring(0, text.length() - 1);
+
+        return text.stripTrailing() + "\u2026";
+    }
+
+    /** Vertical scroll position in scene units (one row is ROW_HEIGHT high). */
     private double scrollY = 0;
     
     public CassetteLibraryWidget(CassetteLibraryDataModel dataModel)
@@ -154,7 +190,7 @@ public class CassetteLibraryWidget extends GraphicsPanel
                 }
                 else
                 {
-                    scrollTo(scrollY + e.getPreciseWheelRotation() * CassettePainter.CASSETTE_IMAGE_SIZE.getHeight() / 3);
+                    scrollTo(scrollY + e.getPreciseWheelRotation() * ROW_HEIGHT / 3);
                 }
 
                 currentMouseLocation = e.getPoint();
@@ -179,7 +215,7 @@ public class CassetteLibraryWidget extends GraphicsPanel
     {
         double visibleHeight = getHeight() / getShelfScale();
 
-        return Math.max(0, getRowCount() * CassettePainter.CASSETTE_IMAGE_SIZE.getHeight() - visibleHeight);
+        return Math.max(0, getRowCount() * ROW_HEIGHT - visibleHeight);
     }
 
     private void scrollTo(double newScrollY)
@@ -197,7 +233,7 @@ public class CassetteLibraryWidget extends GraphicsPanel
         if (index < 0)
             return;
 
-        double rowHeight = CassettePainter.CASSETTE_IMAGE_SIZE.getHeight();
+        double rowHeight = ROW_HEIGHT;
         double top = (index / this.columns) * rowHeight;
         double visibleHeight = getHeight() / getShelfScale();
 
@@ -220,11 +256,11 @@ public class CassetteLibraryWidget extends GraphicsPanel
             return;
 
         // Keep the row that is at the top of the window at the top.
-        int topIndex = (int) (this.scrollY / CassettePainter.CASSETTE_IMAGE_SIZE.getHeight()) * this.columns;
+        int topIndex = (int) (this.scrollY / ROW_HEIGHT) * this.columns;
 
         this.columns = newColumns;
         this.preferences.putInt(PREF_COLUMNS, newColumns);
-        this.scrollY = (topIndex / newColumns) * CassettePainter.CASSETTE_IMAGE_SIZE.getHeight();
+        this.scrollY = (topIndex / newColumns) * ROW_HEIGHT;
 
         refresh();
     }
@@ -252,7 +288,7 @@ public class CassetteLibraryWidget extends GraphicsPanel
         int cols = this.columns;
         int rows = getRowCount();
 
-        double rowHeight = CassettePainter.CASSETTE_IMAGE_SIZE.getHeight();
+        double rowHeight = ROW_HEIGHT;
         double scale = getShelfScale();
 
         this.scrollY = Math.max(0, Math.min(getMaxScrollY(), this.scrollY));
@@ -274,16 +310,44 @@ public class CassetteLibraryWidget extends GraphicsPanel
                 {
                     tx2.translate(
                             c * CassettePainter.CASSETTE_IMAGE_SIZE.getWidth(),
-                            r * CassettePainter.CASSETTE_IMAGE_SIZE.getHeight());
+                            r * ROW_HEIGHT);
     
                     if (i < cassettes.length)
                     {
-                        Shape outline = cassettes[i].paint(g2, size, tx2, cassettes[i].getCurrentSide(), 0);
+                        // the tile is what the mouse points at, not only the cassette on it
+                        Shape outline = tx2.createTransformedShape(tile());
 
                         this.paintedOutlines.put(i, outline);
-                        
-                        if (this.forceHoverCassette == i ||
-                        	(this.forceHoverCassette != i && this.currentMouseLocation != null && outline.contains(this.currentMouseLocation)))
+
+                        boolean over = this.forceHoverCassette == i ||
+                                (this.forceHoverCassette != i && this.currentMouseLocation != null && outline.contains(this.currentMouseLocation));
+
+                        g2.setColor(over ? TILE_OVER : TILE);
+                        g2.fill(outline);
+                        g2.setStroke(new BasicStroke(1f));
+                        g2.setColor(TILE_EDGE);
+                        g2.draw(outline);
+
+                        try (ScopedAffineTransform smaller = new ScopedAffineTransform(tx2))
+                        {
+                            tx2.translate(CassettePainter.CASSETTE_IMAGE_SIZE.getWidth() * (1 - CASSETTE_SCALE) / 2, CASSETTE_TOP);
+                            tx2.scale(CASSETTE_SCALE, CASSETTE_SCALE);
+
+                            cassettes[i].paint(g2, size, tx2, cassettes[i].getCurrentSide(), 0);
+                        }
+
+                        try (ScopedAffineTransform sat = new ScopedAffineTransform(g2))
+                        {
+                            g2.transform(tx2);
+                            g2.setFont(NAME_FONT);
+                            g2.setColor(over ? NAME_OVER : NAME);
+
+                            String name = fit(nameOf(cassettes[i]), g2.getFontMetrics(), CassettePainter.CASSETTE_IMAGE_SIZE.getWidth() - 2 * TILE_INSET - 60);
+
+                            g2.drawString(name, (float) ((CassettePainter.CASSETTE_IMAGE_SIZE.getWidth() - g2.getFontMetrics().stringWidth(name)) / 2), (float) NAME_BASELINE);
+                        }
+
+                        if (over)
                         {
                             this.hoverCassette = i;
                             
@@ -300,11 +364,11 @@ public class CassetteLibraryWidget extends GraphicsPanel
                     }
                     else
                     {
-                        g2.setColor(Color.BLACK);
+                        g2.setColor(HINT);
                         
-                        RoundRectangle2D.Double border = new RoundRectangle2D.Double(50, 50, 
-                                CassettePainter.CASSETTE_IMAGE_SIZE.getWidth() - 100,
-                                CassettePainter.CASSETTE_IMAGE_SIZE.getHeight() - 100, 50, 50);
+                        RoundRectangle2D.Double border = new RoundRectangle2D.Double(TILE_INSET + 6, TILE_INSET + 6, 
+                                CassettePainter.CASSETTE_IMAGE_SIZE.getWidth() - 2 * TILE_INSET - 12,
+                                ROW_HEIGHT - 2 * TILE_INSET - 12, TILE_ROUND, TILE_ROUND);
                         
                         String message1 = Texts.t("Drag music files");
                         String message2 = Texts.t("to create a new cassette.");
@@ -316,7 +380,7 @@ public class CassetteLibraryWidget extends GraphicsPanel
                         {
                             g2.transform(tx2);
                             g2.translate(CassettePainter.CASSETTE_IMAGE_SIZE.getWidth() / 2,
-                                    CassettePainter.CASSETTE_IMAGE_SIZE.getHeight() / 2);
+                                    ROW_HEIGHT / 2);
                             
                             g2.drawString(message1, - g2.getFontMetrics().stringWidth(message1) / 2, -75);
                             g2.drawString(message2, - g2.getFontMetrics().stringWidth(message2) / 2, 15);
@@ -333,8 +397,8 @@ public class CassetteLibraryWidget extends GraphicsPanel
                         
                         float strokeScale = Math.max(.001f, (float) tx2.getScaleX());
                         
-                        g2.setStroke(new BasicStroke(10f * strokeScale, BasicStroke.CAP_SQUARE, BasicStroke.JOIN_MITER, 10.0f, 
-                                new float[] { 50.f * strokeScale, 50.f * strokeScale }, 20.0f));
+                        g2.setStroke(new BasicStroke(5f * strokeScale, BasicStroke.CAP_BUTT, BasicStroke.JOIN_ROUND, 10.0f, 
+                                new float[] { 30.f * strokeScale, 26.f * strokeScale }, 0f));
                         g2.draw(tx2.createTransformedShape(border));
                     }
 
@@ -345,18 +409,10 @@ public class CassetteLibraryWidget extends GraphicsPanel
         
         if (currentCassetteOutline != null)
         {
-            Area area = new Area(new Rectangle2D.Double(0, 0, getWidth(), getHeight()));
-            area.subtract(new Area(currentCassetteOutline));
-            
-            g2.setClip(area);
-            g2.setStroke(new BasicStroke(10));
-            g2.setColor(Color.YELLOW);
+            g2.setStroke(new BasicStroke(2.2f));
+            g2.setColor(TILE_LIGHT);
             g2.draw(currentCassetteOutline);
-    
-            g2.setClip(null);
             g2.setStroke(new BasicStroke(1));
-            g2.setColor(Color.BLACK);
-            g2.draw(currentCassetteOutline);
         }
 
         paintScrollBar(g2, size, scale);
@@ -365,7 +421,7 @@ public class CassetteLibraryWidget extends GraphicsPanel
     /** A slim position marker at the right edge. Only visible when there is something to scroll. */
     private void paintScrollBar(Graphics2D g2, Dimension size, double scale)
     {
-        double totalHeight = getRowCount() * CassettePainter.CASSETTE_IMAGE_SIZE.getHeight() * scale;
+        double totalHeight = getRowCount() * ROW_HEIGHT * scale;
 
         if (totalHeight <= size.getHeight() + 1)
             return;

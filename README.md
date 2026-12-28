@@ -10,7 +10,8 @@ listen to it the way it was put together.
 
 This is a fork of [Cassette Retro Player 0.1.2](https://sourceforge.net/projects/cassette-retro-player/)
 by Ismael Aguilera. The original gave the idea and the lovely cassettes; this fork adds the tape deck
-around them and plays modern formats.
+around them and plays modern formats. The look of the transport keys, of the tiles of the shelf and of the
+volume fader follows his new version, [Cassette Retro Player 0.2.0](https://github.com/iams83/CassetteRetroPlayer).
 
 ## What the deck can do
 
@@ -26,7 +27,7 @@ around them and plays modern formats.
 | **Record** | The REC key records what the computer is playing, the microphone, or both together, as a new track at the end of the side (FLAC). |
 | **Media keys** | Play/pause, stop, next and previous on your keyboard, headset and desktop media applet (MPRIS). |
 | **The case** | Flip the case open for the track list of both sides. |
-| **A big shelf** | The shelf scrolls, the cassettes keep a readable size however many you own. |
+| **A big shelf** | The shelf scrolls, the cassettes keep a readable size however many you own. Every cassette sits in a tile of its own with its name underneath. |
 | **Mechanism** | Quiet motor, door and head noises, if you like them. One key turns them off. |
 | **Moved your music?** | "Find missing files" looks for moved or converted files and puts the tapes right. |
 
@@ -37,7 +38,7 @@ The cassettes and tracks in the pictures are made up.
 
 ## The controls, one by one
 
-<p align="center"><img src="docs/deck.png" alt="The front panel of the deck" width="100%"></p>
+<p align="center"><img src="docs/deck.png" alt="The front panel of the deck with the row of transport keys below it" width="100%"></p>
 
 Every key shows a tip when the mouse rests on it.
 
@@ -59,7 +60,8 @@ Every key shows a tip when the mouse rests on it.
 
 ### The transport keys
 
-The row at the bottom, from left to right.
+The row at the bottom, from left to right. A small light on the key is on while it is down: green for play
+and winding, amber for pause.
 
 | Key | |
 |---|---|
@@ -68,9 +70,10 @@ The row at the bottom, from left to right.
 | **Rewind**, **Fast forward** | wind the tape, with the sound of the motor |
 | **Play** | plays from where the tape stands |
 | **Pause** | holds the tape, pressed again it runs on |
-| **Reverse** | turns the cassette over to the other side, at the same place of the tape |
+| **Flip** | turns the cassette over to the other side, at the same place of the tape |
 
-The mouse wheel over the cassette changes the volume.
+The fader **VOL** at the right end of the front panel sets the volume: drag it, or turn the mouse wheel over
+it. The mouse wheel over the cassette does the same.
 
 ### The front panel, left: counter and meters
 

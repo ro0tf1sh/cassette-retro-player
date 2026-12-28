@@ -13,6 +13,7 @@ final class TextsGerman
         m.put("Tip: Left-click on cassette to play it. Right-click for additional options", "Tipp: Linksklick auf eine Kassette spielt sie. Rechtsklick für weitere Möglichkeiten. Strg+F sucht einen Titel in allen Kassetten");
         m.put("Error: master volume adjustment is not available.", "Fehler: Die Lautstärke lässt sich hier nicht einstellen.");
         m.put("Tip: Use mouse wheel to adjust master volume.", "Tipp: Das Mausrad stellt die Lautstärke.");
+        m.put("Volume: drag the fader or turn the mouse wheel", "Lautstärke: den Regler ziehen oder das Mausrad drehen");
         m.put("Tip: Right-click on tracks to change tracklist. Drag music files or playlists into tracklists to add new tracks.", "Tipp: Rechtsklick auf einen Titel ändert die Titelliste. Musikdateien oder Wiedergabelisten in eine Liste ziehen fügt Titel hinzu.");
         m.put("EJECT - Go to library", "EJECT - zurück ins Regal");
         m.put("Drag music files", "Musikdateien hierher ziehen,");

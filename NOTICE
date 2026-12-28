@@ -26,4 +26,9 @@ License version 3 (ffmpeg/, see ffmpeg/README.txt for its source) and a starter 
 The tape sound (src/iamd/cassetteplayer/audio/TapeStage.java) is written for this fork. Its model of the
 magnetisation follows D. C. Jiles and D. L. Atherton, "Theory of ferromagnetic hysteresis", 1986.
 
+The look of the transport keys, of the tiles of the shelf and of the volume fader follows Cassette Retro
+Player 0.2.0 by Ismael Aguilera (Apache License, Version 2.0, https://github.com/iams83/CassetteRetroPlayer).
+The drawing code (ui/TransportKey.java, parts of ui/CassetteLibraryWidget.java and ui/DeckPanel.java) is
+written for this fork; no code of 0.2.0 is included.
+
 The pictures in docs/ show made-up cassettes and tracks.

@@ -117,6 +117,15 @@ public class CassettePainter
     final private BufferedImage[][] hubs = new BufferedImage[2][HUB_STEPS];
     final private java.awt.Rectangle[] hubBounds = new java.awt.Rectangle[2];
     private double[] layerKey = null;
+    /** What the shell shows, see {@link #contentOf}. */
+    private java.util.List<Object> layerContent = null;
+    /** How many shells were drawn since the start, by all painters: the slow part of every picture. */
+    static final private java.util.concurrent.atomic.AtomicInteger shellsMade = new java.util.concurrent.atomic.AtomicInteger();
+
+    static public int getShellsMade()
+    {
+        return shellsMade.get();
+    }
     private int hubColor;
 
     /** What lies behind the tinted field, valid for {@link #sceneKey}: the size of both windings in half pixels. */
@@ -298,6 +307,18 @@ public class CassettePainter
     }
 
     /**
+     * Everything of a cassette that is to be seen on its shell. As long as this stays the same the shell is
+     * not drawn again: not when the window is shown, not when another cassette is added, not after the deck.
+     * Whatever a label prints in addition has to be added here.
+     */
+    static private java.util.List<Object> contentOf(CassetteDesignDataModel model, CassetteSide side)
+    {
+        return java.util.Arrays.asList(model.getDesign(), model.getCaseColor(), model.getLabelColor()[0], model.getLabelColor()[1], model.getTextColor(),
+                model.getHeaderFont(), model.getBodyTextFont(), side.getSide(), side.getHeaderLine(), side.getBodyText(),
+                side.getChannelQuality(), side.getQualityBitRate(), side.getDurationAsSecs() / 60);
+    }
+
+    /**
      * Makes sure the layers fit this transform. They are as large as the cassette with its shadow and remember
      * the scale and the position within a pixel they were made for: a cassette can move by whole pixels
      * (scrolling) without being made again, and is made again by itself when the scale changes.
@@ -311,7 +332,9 @@ public class CassettePainter
                 -CASSETTE_IMAGE_SIZE.width / 2. - SHADOW_LEFT, -SHADOW_TOP,
                 CASSETTE_IMAGE_SIZE.width + SHADOW_LEFT + SHADOW_RIGHT, CASSETTE_IMAGE_SIZE.height + SHADOW_TOP + SHADOW_BOTTOM)).getBounds();
 
-        boolean valid = this.shell != null && this.layerKey != null;
+        java.util.List<Object> content = contentOf(cassettePainterDataModel, cassetteSide);
+
+        boolean valid = this.shell != null && this.layerKey != null && content.equals(this.layerContent);
 
         for (int n = 0; valid && n < key.length; n ++)
             valid = Math.abs(key[n] - this.layerKey[n]) < (n < 4 ? 1e-9 : 1e-3);
@@ -351,6 +374,8 @@ public class CassettePainter
             return;
 
         this.layerKey = key;
+        this.layerContent = content;
+        shellsMade.incrementAndGet();
 
         AffineTransform imageTransform = AffineTransform.getTranslateInstance(-bounds.x, -bounds.y);
         imageTransform.concatenate(tx2);
@@ -904,6 +929,26 @@ public class CassettePainter
     }
 
     final private Path2D.Double markPath = new Path2D.Double(), longMarkPath = new Path2D.Double();
+
+    /**
+     * Fork: makes the pictures the cassette is put together from, if they are not there yet, without painting
+     * them. Different cassettes can be prepared at the same time: every one has a painter of its own.
+     */
+    void prepare(AffineTransform transform, CassetteDesignDataModel cassettePainterDataModel, CassetteSide cassetteSide, int currentFrame, int frameCount, int rotation)
+    {
+        AffineTransform tx2 = new AffineTransform(transform);
+
+        tx2.translate(CASSETTE_IMAGE_SIZE.getWidth() / 2, 7);
+
+        this.prepareLayers(tx2, cassettePainterDataModel, cassetteSide);
+
+        Color spoolColor = cassettePainterDataModel.getSpoolColor();
+
+        this.getScene(tx2, spoolColor, frameCount == 0 ? 0 : Math.abs(1. * currentFrame / frameCount));
+
+        for (int i = 0; i < 2; i ++)
+            this.getHub(i, Math.floorMod(rotation, HUB_STEPS), tx2, spoolColor);
+    }
 
     public Shape paintCassette(Graphics2D g2, Dimension screenSize, AffineTransform tx2, CassetteDesignDataModel cassettePainterDataModel, CassetteSide cassetteSide, int currentFrame, int frameCount, int rotation)
     {

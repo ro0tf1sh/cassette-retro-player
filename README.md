@@ -29,15 +29,15 @@ volume fader follows his new version, [Cassette Retro Player 0.2.0](https://gith
 | **The case** | Flip the case open for the track list of both sides. |
 | **A big shelf** | The shelf scrolls, the cassettes keep a readable size however many you own. Every cassette sits in a tile of its own with its name underneath. |
 | **Mechanism** | Quiet motor, door and head noises, if you like them. One key turns them off. |
-| **Music you forgot** | "Not on a cassette yet" lists the music of your music folder that is on no cassette, and "Mixtape of the week" draws a cassette of 2 x 45 minutes from it. |
+| **Music you forgot** | "Choose songs myself" lists the music of your music folder that is on no cassette yet, and "Have a mixtape drawn" makes a cassette of 2 x 45 minutes from it. |
 | **Your year on tape** | The player counts what you listen to, on your computer only, and adds up a year: hours, months, the tracks heard most often, and a cassette of them. |
 | **Sleep** | The SLEEP key stops the deck at the end of the side, with a fade. |
 | **Mini player** | One key makes the window small and keeps it on top of the others. |
 | **Tape sound** | A model of a cassette deck: saturation, wow and flutter, hiss, noise reduction, tape types I, II and IV, or TUBE for the warmth alone. |
-| **Moved your music?** | "Find missing files" looks for moved or converted files and puts the tapes right. |
+| **Moved your music?** | "Repair cassettes" looks for moved or converted files and puts the tapes right. |
 
-<p align="center"><img src="docs/shelf.png" alt="The shelf with eight cassettes in different designs and the dashed tile that opens the menu" width="100%"></p>
-<p align="center"><img src="docs/mini.png" alt="The mini player: the cassette, two level meters, the track and small transport keys" width="378"></p>
+<p align="center"><img src="docs/shelf.png" alt="The shelf with eight cassettes in different designs, the dashed tile in front opens the menu" width="100%"></p>
+<p align="center"><img src="docs/mini.png" alt="The mini player: the cassette, two level meters, the track and small transport keys" width="380"></p>
 <p align="center"><img src="docs/case.png" alt="The opened case with the track list of both sides" width="100%"></p>
 
 The cassettes and tracks in the pictures are made up.
@@ -51,11 +51,11 @@ A walk through the player in ten minutes. Everything here is explained in full f
    where they lie.
 2. **Play it.** Click on the cassette; it goes into the deck. Press Play, or the space bar. Flip turns
    the tape over to the other side, Eject brings you back to the shelf.
-3. **Tell the player where your music is.** On the shelf, click on the dashed tile after the last cassette
-   and choose **Not on a cassette yet**. The first time the player asks for your music folder and proposes
+3. **Tell the player where your music is.** Click on the first tile of the shelf, **New cassette and more**, and choose
+   **Choose songs myself**. The first time the player asks for your music folder and proposes
    the one most of your cassettes come from. It only reads in that folder. After that the window lists the
    music that is on no cassette.
-4. **Let it suggest a tape.** In the same window, **Mixtape of the week** draws 2 x 45 minutes from that
+4. **Let it suggest a tape.** **Have a mixtape drawn**, in the same menu, draws 2 x 45 minutes from that
    music. **Another one** draws again, **Take it** puts the cassette on the shelf.
 5. **Choose the sound.** With a cassette in the deck, TAPE MACHINE switches the tape sound on and off, and
    TAPE walks through the tape types I, II, IV and TUBE. TUBE is the warmth without hiss and flutter.
@@ -63,7 +63,7 @@ A walk through the player in ten minutes. Everything here is explained in full f
    out.
 7. **Make it small.** MINI, or the key `M`, shrinks the window to a small player that stays on top of the
    other windows. The same key brings the whole player back.
-8. **Look back.** After a few days, the dashed tile and **Your year on tape** show what you listened to.
+8. **Look back.** After a few days, **What I listened to this year**, in the same menu, shows it.
    The counting happens in a file in your home folder that never leaves the computer, and it can be
    switched off in that window.
 
@@ -78,23 +78,48 @@ Every key shows a tip when the mouse rests on it.
 
 ### The shelf
 
+<p align="center"><img src="docs/menu.png" alt="The menu of the shelf, with a line under every entry that says what it does" width="100%"></p>
+
 | | |
 |---|---|
 | Drag music files or a playlist onto the shelf | makes a new cassette. The files are split over side A and side B so that both sides play equally long. |
-| Right click on the free part of the shelf, **New blank cassette** | puts an empty C46, C60, C90 or C120 on the shelf, to record on. No music file is needed. Both sides are blank tape of half that length; what you record lands at the start of the side, the rest stays blank. |
-| Click on the dashed tile after the last cassette | opens the same menu as a right click on the free shelf: **New blank cassette**, **Not on a cassette yet** and **Your year on tape** |
-| **Not on a cassette yet** | lists the music of your music folder that is on no cassette. Type to narrow the list, select files and make a cassette of them, or drag them onto the shelf or into a track list. The first time the player asks for the folder and suggests the one most of your cassettes come from; it only reads in it. The folder is searched each time the window opens, nothing runs in the background. |
-| **Mixtape of the week**, in that window | draws a cassette of 2 x 45 minutes from the music that is on no cassette yet, both sides about equally long. The same week gives the same suggestion, **Another one** draws again, **Take it** puts it on the shelf as "Week 53 / 2026". Tracks longer than 18 minutes are left out. |
+| **New cassette and more**, the first tile of the shelf | opens the menu for everything that has to do with the whole shelf; under every entry stands what it does |
+| **Blank tape to record on**, in that menu | puts an empty C46, C60, C90 or C120 on the shelf, to record on. No music file is needed. Both sides are blank tape of half that length; what you record lands at the start of the side, the rest stays blank. |
+| Right click on the free part of the shelf | opens the same menu |
+| **Choose songs myself**, in that menu | lists the music of your music folder that is on no cassette. Type to narrow the list, select files and make a cassette of them, or drag them onto the shelf or into a track list. The first time the player asks for the folder and suggests the one most of your cassettes come from; it only reads in it. The folder is searched each time the window opens, nothing runs in the background. |
+| **Have a mixtape drawn**, in that menu | draws a cassette of 2 x 45 minutes from the music that is on no cassette yet, both sides about equally long. The same week gives the same suggestion, **Another one** draws again, **Take it** puts it on the shelf as "Week 53 / 2026". Tracks longer than 18 minutes are left out. |
 | **Your year on tape** | what you listened to in a year: how long and on how many days, month by month, the tracks heard most often and the cassettes heard longest. **Make a cassette of the most played** puts the top tracks on a cassette "Best of 2026", as many as fit on 2 x 45 minutes. For this the player writes down every track that played for half a minute (or half of a shorter track), one line each in `~/.cassettelibrary.plays.tsv`. The file stays on your computer; **Count what I listen to** in that window switches the counting off, and deleting the file forgets everything. |
 | Left click on a cassette | puts it into the deck |
-| Right click on a cassette | **Edit case design**, **Edit content**, **Delete**, **New blank cassette**, and **Find missing files** if a file of a cassette is not where it was |
+| Right click on a cassette | **Change the songs**, **Change look and label**, **NFC card**, **Delete this cassette** |
+| **NFC card** | lay a card on the reader and it belongs to this cassette, see below |
+| **Music moved? Repair cassettes**, in the menu of the shelf | checks whether every music file of every cassette is in its place. If some are not, it asks for the folder where the music is now and puts the cassettes right |
+| **Start when I log in**, in the menu of the shelf | (Linux) the player starts minimized when you log in, so that an NFC card plays at any time without opening anything. The system settings show the same entry under autostart |
 | Mouse wheel | scrolls the shelf |
 | `Ctrl` + mouse wheel | more or fewer cassettes in a row |
 | `←` `→` `↑` `↓`, `Enter` | choose a cassette, put it into the deck |
 
-**Edit content** shows the two sides as lists. Drag files or playlists into a list to add tracks. A right click on a track moves it up or down, removes it or shows its file in the file manager.
+### Cassettes as NFC cards
 
-**Edit case design** changes the design of the label (three designs), the colours of case, label, text and reels, the fonts, and what is written in the header line and the body of the label.
+With an NFC card reader on USB a cassette can be a real card in your hand: lay it on the reader and it plays,
+side A and then side B. Lay on more cards while it plays and they wait in that order. The cassettes that come
+next are shown above the deck. EJECT ends the row.
+
+Right click on a cassette, **NFC card**, and lay the card on. An unknown card can also simply be laid on
+once cards are in use: the player then asks for its cassette. One card may play several cassettes, one after the other.
+
+The player only reads the number that every card has from the factory. Nothing is written to a card, so NTAG213
+cards, stickers and key tags all do. Phones do not work, their number changes each time. The reader has to
+speak PC/SC, as the usual USB readers do. On Linux the package `pcscd` is needed. So far this was tested with
+a simulated reader only. The first time the
+window asks whether the reader it found is yours. The player speaks to no other device, so a security key such
+as a YubiKey is left alone. A card that lies on the reader when the player starts does not play until it is laid on anew.
+`-Dcassette.cards=off` switches all of this off.
+
+**Change the songs** shows the two sides as lists, with keys below each to add, move, put on the other side and remove songs, and the name of the cassette above. Files and playlists can also be dragged into a list. A right click on a song offers the same and shows its file in the file manager. A file that is on the cassette already is not added again.
+
+<p align="center"><img src="docs/songs.png" alt="Change the songs: both sides of the cassette as lists with keys to add, move and remove songs" width="100%"></p>
+
+**Change look and label** changes the design of the label (three designs), the colours of case, label, text and reels, the fonts, and what is written in the header line and the body of the label.
 
 ### The transport keys
 
@@ -152,23 +177,23 @@ Whatever is missing switches its own feature off; the player still starts.
 
 ## Install
 
-Version 0.70 comes as a package for Debian 13 (trixie) and for Fedora 45 and as a setup program for
+Version 0.71 comes as a package for Debian 13 (trixie) and for Fedora 45 and as a setup program for
 Windows, on the [releases page](https://github.com/ro0tf1sh/cassette-retro-player/releases). All of them
 bring the Java runtime and ffmpeg along and put "Cassette Retro Player" into the menu of the desktop.
 
 Debian and what is built on it:
 
 ```bash
-sudo apt install ./cassette-retro-player_0.70-1_all.deb
+sudo apt install ./cassette-retro-player_0.71-1_all.deb
 ```
 
 Fedora:
 
 ```bash
-sudo dnf install ./cassette-retro-player-0.70-1.fc45.noarch.rpm
+sudo dnf install ./cassette-retro-player-0.71-1.fc45.noarch.rpm
 ```
 
-Windows 10 or 11 (64 bit): run `cassette-retro-player-0.70-windows-x64-setup.exe`. It installs for you
+Windows 10 or 11 (64 bit): run `cassette-retro-player-0.71-windows-x64-setup.exe`. It installs for you
 alone, asks for no administrator rights, and is removed again under "Apps" in the settings of Windows. The
 file is not signed, so Windows shows "Windows protected your PC" first: "More info", then "Run anyway".
 
@@ -273,7 +298,7 @@ with `-Dcassette.tapemachine=<folder>`. The player never touches the sound syste
 test/run.sh
 ```
 
-About 360 checks without a window and without audible sound, each run in its own temporary home and on its
+More than 500 checks without a window and without audible sound, each run in its own temporary home and on its
 own D-Bus session, so nothing of yours is touched. One bench reads a copy of your library if you have one.
 The names and the output of the benches are German.
 

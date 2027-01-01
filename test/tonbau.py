@@ -17,3 +17,22 @@ for name, pegel, extra in [("laut.opus", 12, ["-c:a", "libopus", "-b:a", "96k"])
                         "-af", f"volume={pegel}dB,aformat=channel_layouts=stereo", "-metadata", "artist=Pegel", "-metadata", f"title={name}"] + extra + [f"{ziel}/{name}"],
                        stdin=subprocess.DEVNULL, capture_output=True, text=True)
     print(name, r.returncode, r.stderr.strip()[:150])
+
+# Zehn Minuten MP3 fuer den Stand mp3: feste Bitrate mit und ohne Kopf, wechselnde Bitrate. Rauschen, damit kein Rahmen dem anderen gleicht.
+for name, extra in [("lang-fest.mp3", ["-b:a", "192k"]), ("lang-ohne-kopf.mp3", ["-b:a", "128k", "-write_xing", "0"]), ("lang-wechselnd.mp3", ["-q:a", "4"])]:
+    r = subprocess.run(["ffmpeg", "-nostdin", "-v", "error", "-y", "-f", "lavfi", "-i", "anoisesrc=duration=600:sample_rate=44100:seed=7:amplitude=0.01",
+                        "-af", "volume='0.2+0.8*mod(floor(t/7),2)':eval=frame,aformat=channel_layouts=stereo", "-c:a", "libmp3lame", "-metadata", "artist=Lang", "-metadata", f"title={name}"] + extra + [f"{ziel}/{name}"],
+                       stdin=subprocess.DEVNULL, capture_output=True, text=True)
+    print(name, r.returncode, r.stderr.strip()[:150])
+
+# Stille an den Raendern, dazwischen Rauschen, wechselnde Bitrate und kein Kopf: Anfang und Ende sehen aus wie feste Bitrate
+r = subprocess.run(["ffmpeg", "-nostdin", "-v", "error", "-y", "-f", "lavfi", "-i", "anoisesrc=duration=400:sample_rate=48000:seed=7:amplitude=0.3",
+                    "-af", "volume='between(t,8,392)':eval=frame,aformat=channel_layouts=stereo", "-c:a", "libmp3lame", "-q:a", "2", "-write_xing", "0",
+                    "-metadata", "artist=Rand", "-metadata", "title=Rand", f"{ziel}/stille-raender.mp3"], stdin=subprocess.DEVNULL, capture_output=True, text=True)
+print("stille-raender.mp3", r.returncode, r.stderr.strip()[:150])
+# Kurze Stuecke, die der Stand mp3 von vorn bis zum Ende spielt
+for name, extra in [("kurz-fest.mp3", ["-b:a", "192k"]), ("kurz-ohne-kopf.mp3", ["-b:a", "128k", "-write_xing", "0"]), ("kurz-wechselnd.mp3", ["-q:a", "4"])]:
+    r = subprocess.run(["ffmpeg", "-nostdin", "-v", "error", "-y", "-f", "lavfi", "-i", "anoisesrc=duration=4:sample_rate=44100:seed=7:amplitude=0.01",
+                        "-af", "aformat=channel_layouts=stereo", "-c:a", "libmp3lame", "-metadata", "artist=Kurz", "-metadata", f"title={name}"] + extra + [f"{ziel}/{name}"],
+                       stdin=subprocess.DEVNULL, capture_output=True, text=True)
+    print(name, r.returncode, r.stderr.strip()[:150])

@@ -191,6 +191,14 @@ public class Cassette
     /** Fork: length of a frame of the blank tape (MP3 at 44.1 kHz). */
     static final private double BLANK_FRAME_SECONDS = 1152. / 44100;
 
+    /** Fork: the numbers of the NFC cards that play this cassette, see CardDeck. */
+    final private java.util.TreeSet<String> cards = new java.util.TreeSet<String>();
+
+    public java.util.Set<String> getCards()
+    {
+        return this.cards;
+    }
+
     public CassetteSide getCassetteSide(Side side)
     {
         return this.sides[side.ordinal()];
@@ -304,54 +312,69 @@ public class Cassette
                 Math.max(1, (int) Math.round(this.getCurrentCassetteSide().getDurationSeconds() * 100)), rotation);
     }
 
+    /** Fork: what {@link #paint} needs is made ready, see CassettePainter. Can run beside that of other cassettes. */
+    public void prepare(AffineTransform tx2, Side side, int rotation)
+    {
+        this.cassettePainter.prepare(tx2, this.designDataModel,
+                this.getCassetteSide(side), (int) Math.round(this.getCurrentCassetteSide().getPositionSeconds() * 100),
+                Math.max(1, (int) Math.round(this.getCurrentCassetteSide().getDurationSeconds() * 100)), rotation);
+    }
+
     public void invalidateCache()
     {
         this.cassettePainter.invalidateCache();
     }
 
-    public void moveTrackUp(Side side, int index) throws IOException, JavaLayerException, CannotReadException, TagException, ReadOnlyFileException, InvalidAudioFrameException
+    /**
+     * Fork: gives the cassette these tracks in this order. What is written on it stays, except where it was only the
+     * list of its tracks; the tape stands where it stood, or at its end if it is shorter now.
+     */
+    public void arrange(java.util.List<MP3FilePlayerWrapper> tracksA, java.util.List<MP3FilePlayerWrapper> tracksB) throws IOException, JavaLayerException, CannotReadException, TagException, ReadOnlyFileException, InvalidAudioFrameException, InterruptedException
     {
-        if (index <= 0)
+        this.stop();
+
+        CassetteSide[] sides = { this.getCassetteSide(Side.A), this.getCassetteSide(Side.B) };
+        String[] headers = new String[2], bodies = new String[2];
+        double position = this.getCurrentCassetteSide().getPositionSeconds();
+
+        for (int i = 0; i < 2; i ++)
         {
-            ArrayList<MP3FilePlayerWrapper> audioPlayersBWithNoNoise = this.getCassetteSide(side.reverse()).getAudioPlayersWithNoNoise();
-            
-            ArrayList<MP3FilePlayerWrapper> audioPlayersA = this.getCassetteSide(side).getAudioPlayers();
-            ArrayList<MP3FilePlayerWrapper> audioPlayersB = this.getCassetteSide(side.reverse()).getAudioPlayers();
+            headers[i] = sides[i].getHeaderLine();
+            bodies[i] = sides[i].getBodyText();
+            sides[i].autoWritePrintedText();
 
-            audioPlayersB.add(audioPlayersBWithNoNoise.size() - 1, audioPlayersA.remove(0));
+            if (java.util.Objects.equals(headers[i], sides[i].getHeaderLine()))
+                headers[i] = null;
 
-            this.initialize();
+            // null: to be written anew from the tracks. An empty text was emptied on purpose.
+            if (java.util.Objects.equals(bodies[i], sides[i].getBodyText()))
+                bodies[i] = null;
+            else if (bodies[i] == null)
+                bodies[i] = "";
         }
-        else
-        {
-            ArrayList<MP3FilePlayerWrapper> audioPlayersAWithNoNoise = this.getCassetteSide(side).getAudioPlayersWithNoNoise();
 
-            if (index < audioPlayersAWithNoNoise.size())
-            {
-                ArrayList<MP3FilePlayerWrapper> audioPlayersA = this.getCassetteSide(side).getAudioPlayers();
-                
-                audioPlayersA.add(index - 1, audioPlayersA.remove(index));
-            }
-        }
+        sides[0].getAudioPlayers().clear();
+        sides[0].getAudioPlayers().addAll(tracksA);
+        sides[1].getAudioPlayers().clear();
+        sides[1].getAudioPlayers().addAll(tracksB);
+
+        // the place on the tape is counted anew below
+        for (CassetteSide side : sides)
+            side.setCurrentFrame(0);
+
+        this.initialize();
+
+        for (int i = 0; i < 2; i ++)
+            sides[i].setPrintedText(headers[i] != null ? headers[i] : sides[i].getHeaderLine(), bodies[i] != null ? bodies[i] : sides[i].getBodyText());
+
+        this.setCurrentFrame(this.getCurrentCassetteSide().getFrameAtSeconds(Math.min(position, this.getCurrentCassetteSide().getDurationSeconds())));
+        this.invalidateCache();
     }
 
-    public void moveTrackDown(Side side, int index) throws IOException, JavaLayerException, CannotReadException, TagException, ReadOnlyFileException, InvalidAudioFrameException
+    /** Fork: a track for this cassette, of a file that was read already. */
+    public MP3FilePlayerWrapper createTrack(MP3CachedData file) throws IOException, JavaLayerException, CannotReadException, TagException, ReadOnlyFileException, InvalidAudioFrameException
     {
-        ArrayList<MP3FilePlayerWrapper> audioPlayersAWithNoNoise = this.getCassetteSide(side).getAudioPlayersWithNoNoise();
-
-        if (index >= audioPlayersAWithNoNoise.size())
-        {
-            ArrayList<MP3FilePlayerWrapper> audioPlayersA = this.getCassetteSide(side).getAudioPlayers();
-            ArrayList<MP3FilePlayerWrapper> audioPlayersB = this.getCassetteSide(side.reverse()).getAudioPlayers();
-
-            audioPlayersB.add(0, audioPlayersA.remove(audioPlayersAWithNoNoise.size() - 1));
-            
-            this.initialize();
-        }
-        else if (index >= 0)
-        {
-            moveTrackUp(side, index + 1);
-        } 
+        return MP3FilePlayerWrapper.createFromFile(this.playerDataModel, file);
     }
 
     /**
@@ -416,15 +439,5 @@ public class Cassette
         }
         
         this.initialize();
-    }
-
-    public void removeTrack(Side side, int index) throws IOException, JavaLayerException, CannotReadException, TagException, ReadOnlyFileException, InvalidAudioFrameException
-    {
-        if (index >= 0 && index < this.getCassetteSide(side).getAudioPlayers().size())
-        {
-            this.getCassetteSide(side).getAudioPlayers().remove(index);
-            
-            this.initialize();
-        }
     }
 }

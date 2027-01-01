@@ -5,7 +5,6 @@ import java.io.FileInputStream;
 import java.io.FileNotFoundException;
 import java.io.IOException;
 import java.io.InputStream;
-import java.util.ArrayList;
 
 import org.jaudiotagger.audio.exceptions.CannotReadException;
 import org.jaudiotagger.audio.exceptions.InvalidAudioFrameException;
@@ -23,14 +22,12 @@ public class MP3FilePlayerWrapper
         public void onStop();
     }
     
-    final private ArrayList<Listener> listeners = new ArrayList<Listener>();
+    private volatile Listener listener = null;
 
-    public void addListener(Listener listener)
+    /** Fork: a track lies on one side only. Moved to the other one, that one alone hears when it ends. */
+    public void setListener(Listener listener)
     {
-        // Fork: a side is initialized again after every change of its tracks, the same listener twice
-        // made the deck skip a track at every end of a track
-        if (!this.listeners.contains(listener))
-            this.listeners.add(listener);
+        this.listener = listener;
     }
     
 	final private TrackPlayer.Listener defaultListener = new TrackPlayer.Listener()
@@ -38,7 +35,9 @@ public class MP3FilePlayerWrapper
 		@Override
 		public void onStop()
 		{
-			for (Listener listener : listeners)
+			Listener listener = MP3FilePlayerWrapper.this.listener;
+
+			if (listener != null)
 				listener.onStop();
 		}
 	};
@@ -146,6 +145,8 @@ public class MP3FilePlayerWrapper
 	// Fork: both can be set by the thread that prepares the next track (see prepare)
 	private volatile TrackPlayer actualMp3FilePlayer;
 	private volatile MP3CachedData cachedData;
+	/** The file was not there when it was to be opened. */
+	private boolean absent = false;
 
 	static final private java.util.concurrent.ExecutorService PREPARER = java.util.concurrent.Executors.newSingleThreadExecutor(runnable ->
 	{
@@ -207,6 +208,12 @@ public class MP3FilePlayerWrapper
 		this.cachedData = cachedData;
 	}
 
+	/** True once the file was opened, or found missing. */
+	public boolean isOpened()
+	{
+		return this.actualMp3FilePlayer != null;
+	}
+
 	private synchronized TrackPlayer getActualMP3FilePlayer()
 	{
 		if (this.actualMp3FilePlayer != null)
@@ -241,6 +248,7 @@ public class MP3FilePlayerWrapper
 				missing.setCurrentFrame(known.getCurrentFrame());
 
 			this.actualMp3FilePlayer = missing;
+			this.absent = known != null && !this.file.canRead();
 
 			if (known == null)
 				this.cachedData = new MP3CachedData(this.actualMp3FilePlayer);
@@ -252,21 +260,25 @@ public class MP3FilePlayerWrapper
 	private void buildActualMp3FilePlayer(InputStream fis) throws IOException, JavaLayerException,
 			CannotReadException, TagException, ReadOnlyFileException, InvalidAudioFrameException, InterruptedException
 	{
-		this.adopt(new MP3FilePlayer(this.playerDataModel, this.file, fis, this.frameTime));
+		// Fork: the length known from the library saves counting through the file
+		int knownFrameCount = this.cachedData != null ? this.cachedData.getTotalFrameCount() : -1;
+
+		this.adopt(new MP3FilePlayer(this.playerDataModel, this.file, fis, this.frameTime, knownFrameCount));
 	}
 
 	private void adopt(TrackPlayer player) throws IOException, InterruptedException
 	{
-		this.actualMp3FilePlayer = player;
-
+		// Fork: complete before anybody sees it. The window asks where the tape stands while the file is opened.
 		if (this.cachedData != null)
 		{
 			if (this.cachedData.isCurrentFrameSet())
-				this.actualMp3FilePlayer.setCurrentFrame(this.cachedData.getCurrentFrame());
+				player.setCurrentFrame(this.cachedData.getCurrentFrame());
 
 			if (this.cachedData.isTotalFrameCountSet())
-				this.actualMp3FilePlayer.setTotalFrameCount(this.cachedData.getTotalFrameCount());
+				player.setTotalFrameCount(this.cachedData.getTotalFrameCount());
 		}
+
+		this.actualMp3FilePlayer = player;
 
 		this.cachedData = new MP3CachedData(this.actualMp3FilePlayer);
 		this.actualMp3FilePlayer.addListener(this.defaultListener);
@@ -357,8 +369,22 @@ public class MP3FilePlayerWrapper
 		return this.getActualMP3FilePlayer().rwnd();
 	}
 
+	/** Fork: a file that was not there, maybe on a drive that was not connected yet, is there now: it is opened anew. */
+	private synchronized void reopen()
+	{
+		if (!this.absent || !this.file.canRead())
+			return;
+
+		// the tape stays where it is, also at the end of a track that was passed over
+		this.cachedData.setCurrentFrame(this.actualMp3FilePlayer.getCurrentFrame());
+		this.actualMp3FilePlayer = null;
+		this.absent = false;
+	}
+
 	public boolean play() throws IOException, JavaLayerException
 	{
+		this.reopen();
+
 		return this.getActualMP3FilePlayer().play();
 	}
 

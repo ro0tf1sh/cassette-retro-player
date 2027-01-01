@@ -38,7 +38,7 @@ import iamd.cassetteplayer.Texts;
 import iamd.cassetteplayer.model.MusicFolder;
 
 /**
- * Fork: the window "Not on a cassette yet". It lists the music of the music folder that is on no cassette
+ * Fork: the window "New cassette from my music". It lists the music of the music folder that is on no cassette
  * of the shelf. From the list a cassette can be made, or files dragged onto the shelf. The folder is only
  * read, and the search runs beside the window so that a big collection does not freeze it.
  */
@@ -77,10 +77,10 @@ public class MusicFolderPanel extends JPanel
             return true;
         }
     };
-    final private JButton changeButton = new JButton(Texts.t("Music folder..."));
+    final private JButton changeButton = new JButton(Texts.t("Another music folder..."));
     final private JButton againButton = new JButton(Texts.t("Search again"));
-    final private JButton cassetteButton = new JButton(Texts.t("Make a cassette of the selection"));
-    final private JButton mixtapeButton = new JButton(Texts.t("Mixtape of the week..."));
+    final private JButton cassetteButton = new JButton(Texts.t("Cassette of the marked songs..."));
+    final private JButton mixtapeButton = new JButton(Texts.t("Have a mixtape drawn..."));
     final private JButton closeButton = new JButton(Texts.t("Close"));
 
     private File root = null;
@@ -110,7 +110,7 @@ public class MusicFolderPanel extends JPanel
      */
     static public JDialog showDialog(Window owner, Supplier<Cassette[]> cassettes, Actions actions)
     {
-        final JDialog dialog = new JDialog(owner, Texts.t("Not on a cassette yet"), JDialog.ModalityType.MODELESS);
+        final JDialog dialog = new JDialog(owner, Texts.t("New cassette from my music"), JDialog.ModalityType.MODELESS);
         final MusicFolderPanel panel = new MusicFolderPanel(cassettes, actions, dialog::dispose);
 
         dialog.setContentPane(panel);
@@ -150,8 +150,14 @@ public class MusicFolderPanel extends JPanel
         folderKeys.add(this.changeButton);
         folderRow.add(this.folderLabel, BorderLayout.CENTER);
         folderRow.add(folderKeys, BorderLayout.EAST);
-        top.add(folderRow, BorderLayout.NORTH);
-        top.add(this.filter, BorderLayout.CENTER);
+        JPanel searchRow = new JPanel(new BorderLayout(8, 0));
+
+        searchRow.add(new JLabel(Texts.t("Search:")), BorderLayout.WEST);
+        searchRow.add(this.filter, BorderLayout.CENTER);
+        top.add(new JLabel("<html><b>" + Texts.t("This music is on no cassette yet.") + "</b><br>"
+                + Texts.t("Mark songs (several with Ctrl or Shift), then press \"Cassette of the marked songs\" below.") + "</html>"), BorderLayout.NORTH);
+        top.add(folderRow, BorderLayout.CENTER);
+        top.add(searchRow, BorderLayout.SOUTH);
 
         this.filter.setToolTipText(Texts.t("Type to narrow the list: part of a file or folder name, several words narrow further"));
         final Row row = new Row();
@@ -369,6 +375,9 @@ public class MusicFolderPanel extends JPanel
                     Object[] result = this.get();
 
                     setResult(folder, (MusicFolder.Scan) result[0], (List<File>) result[1]);
+
+                    if (mixtapeWanted)
+                        mixtapeWhenReady();
                 }
                 catch (Exception e)
                 {
@@ -382,6 +391,27 @@ public class MusicFolderPanel extends JPanel
 
         this.updateKeys();
         this.worker.execute();
+    }
+
+    private boolean mixtapeWanted = false;
+
+    /** Offers a mixtape, now or as soon as the music folder has been searched. */
+    public void mixtapeWhenReady()
+    {
+        this.mixtapeWanted = this.scan == null;
+
+        if (!this.mixtapeWanted && this.rest.isEmpty())
+        {
+            String why = this.scan.files.isEmpty() ? Texts.t("There is no music in this folder, so no mixtape can be drawn.")
+                    : Texts.t("All music of this folder is on your cassettes already. There is nothing left to draw a mixtape from.");
+
+            this.status.setText(why);
+
+            if (!java.awt.GraphicsEnvironment.isHeadless())
+                javax.swing.JOptionPane.showMessageDialog(this, why, Texts.t("Have a mixtape drawn..."), javax.swing.JOptionPane.INFORMATION_MESSAGE);
+        }
+        else if (!this.mixtapeWanted && this.mixtapeButton.isEnabled())
+            javax.swing.SwingUtilities.invokeLater(() -> this.mixtapeButton.doClick(0));
     }
 
     /** After the shelf changed: what is on no cassette now, without reading the folder again. */

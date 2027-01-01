@@ -16,6 +16,8 @@ import java.util.Map;
 import java.util.Set;
 import java.util.TreeMap;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
 import java.util.concurrent.LinkedBlockingDeque;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.regex.Matcher;
@@ -241,12 +243,53 @@ final public class Loudness
             pcm[i] = (short) Math.max(-32768, Math.min(32767, Math.round(pcm[i] * factor)));
     }
 
-    /** Has these files measured in the background, the first of them next if front is set. */
+    /** So many batches are still being looked through for files that are not measured yet. */
+    static final private AtomicInteger checking = new AtomicInteger();
+    /** Two threads, so that the track about to play does not wait until the whole library is looked through. */
+    static final private ExecutorService CHECK_FRONT = checker("cassette-loudness-next"), CHECK_ALL = checker("cassette-loudness-check");
+
+    static private ExecutorService checker(String name)
+    {
+        return Executors.newSingleThreadExecutor(runnable ->
+        {
+            Thread thread = new Thread(runnable, name);
+
+            thread.setDaemon(true);
+            thread.setPriority(Thread.MIN_PRIORITY);
+
+            return thread;
+        });
+    }
+
+    /**
+     * Has these files measured in the background, the first of them next if front is set. Returns at once: whether
+     * a file is there and unchanged is looked up in the background too. On a network drive that takes long for a
+     * whole library, and the window of the player used to wait for it at every start.
+     */
     static public void request(Collection<File> files, boolean front)
     {
-        if (!enabled || !Ffmpeg.isAvailable())
+        if (!enabled || files.isEmpty() || !Ffmpeg.isAvailable())
             return;
 
+        final List<File> batch = new ArrayList<File>(files);
+
+        checking.incrementAndGet();
+
+        (front ? CHECK_FRONT : CHECK_ALL).execute(() ->
+        {
+            try
+            {
+                enqueue(batch, front);
+            }
+            finally
+            {
+                checking.decrementAndGet();
+            }
+        });
+    }
+
+    static private void enqueue(List<File> files, boolean front)
+    {
         List<File> wanted = new ArrayList<File>();
 
         for (File file : files)
@@ -276,6 +319,18 @@ final public class Loudness
             started = true;
         }
 
+        try
+        {
+            startWorkers();
+        }
+        catch (IllegalStateException e)
+        {
+            // The player is closing: nothing is measured any more
+        }
+    }
+
+    static private void startWorkers()
+    {
         // When the player closes: what is measured so far is kept, a measurement under way is not left behind
         Runtime.getRuntime().addShutdownHook(new Thread("cassette-loudness-end")
         {
@@ -379,7 +434,7 @@ final public class Loudness
     {
         long end = System.currentTimeMillis() + milliseconds;
 
-        while (getPending() > 0 || !waiting.isEmpty())
+        while (checking.get() > 0 || getPending() > 0 || !waiting.isEmpty())
         {
             if (System.currentTimeMillis() > end)
                 return false;

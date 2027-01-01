@@ -38,6 +38,26 @@ This fork starts from the last published source of the original
   window "Mixtape of the week" draws a cassette of 2 x 45 minutes from that music, the same one for the
   whole week. Both are reached by a click on the tile after the last cassette, which now opens the menu
   of the shelf (0.70).
+- MP3 files whose length the library knows are no longer read as a whole when they are opened, and going on
+  in the middle of a track of constant bit rate reads only from that place on. Both took long on a network
+  drive. A file that was replaced is counted through as before (0.71).
+- "Change the songs" has keys to add, move and remove songs. They could only be reached with the right mouse key, which did
+  nothing on Linux. Long lists scroll, an empty side takes songs, and the name of the cassette no longer gets lost (0.71).
+- The player can start minimized after logging in (menu of the shelf, Linux) (0.71).
+- A second start brings the window of the running player to the front. Two players at once used to overwrite each
+  other's library (0.71).
+- Cassettes can be put into the deck with NFC cards on a card reader (PC/SC). Cards laid on one after the other
+  play in that order, each with both sides (0.71).
+- The length of a new MP3 is told from its beginning and its end, all of it is read only if that leaves a
+  doubt. Drawing a mixtape from music on a network drive took minutes because of it (0.71).
+- Faster start: the shelf is drawn once instead of three times and its cassettes at the same time, a cassette is
+  drawn anew only if something on it changed, and the design editor is built when it is first needed. The track
+  the tape stands at is opened when the cassette is put in, not when PLAY is pressed (0.71).
+- The window opens without waiting for the files of the library. Whether they are there and unchanged is
+  looked up in the background afterwards (0.71).
+- The tile for new cassettes stands first on the shelf instead of last. Its menu says under every entry what
+  it does. The menu of a cassette holds only what concerns that cassette. Making a cassette, looking for
+  missing files and putting cassettes right no longer stop the window while they read files (0.71).
 - "Your year on tape": the player counts what is listened to, in a file in the home folder that never
   leaves the computer, and a window adds up a year: hours, days, months, the tracks heard most often, the
   cassettes heard longest, and a cassette of the most played. The counting can be switched off there
@@ -78,6 +98,8 @@ This fork starts from the last published source of the original
 - Tracks could be skipped after a cassette was rebuilt (duplicate end-of-track listeners).
 - The context menu of a cassette did not open on Linux.
 - A track whose file is missing keeps its place on the tape and is skipped, instead of an error.
+- A cassette that was played while its music folder was missing plays again once the folder is back, and the tape
+  stays where it stood (0.71).
 - The LEVEL AUTO key works at once in the running track, not only from the next track on.
 - Messages of the TAPE MACHINE keys are translated.
 - The mechanism noises are much quieter (22 percent of before) and their level can be set. The click of the

@@ -24,7 +24,7 @@ public class CassetteSide
         this.side = side;
     }
     
-    /** Fork: one listener for the life of the side, see MP3FilePlayerWrapper.addListener. */
+    /** Fork: one listener for the life of the side, see MP3FilePlayerWrapper.setListener. */
     private MP3FilePlayerWrapper.Listener audioPlayerListener = null;
 
     public void initialize()
@@ -50,8 +50,9 @@ public class CassetteSide
             }
         };
         
-        for (int i = 0; i < audioPlayers.size() - 1; i ++)
-            this.audioPlayers.get(i).addListener(audioPlayerListener);
+        // the last one too: it may come from the other side and would still tell that one
+        for (MP3FilePlayerWrapper audioPlayer : this.audioPlayers)
+            audioPlayer.setListener(this.audioPlayerListener);
         
         this.autoWritePrintedText();
     }
@@ -238,6 +239,15 @@ public class CassetteSide
         }
         
         return true;
+    }
+
+    /** Fork: opens the track the tape stands at in the background, so that the play key does not have to wait for it. */
+    public void prepare()
+    {
+        MP3FilePlayerWrapper audioPlayer = this.getAudioPlayer();
+
+        if (audioPlayer != null)
+            audioPlayer.prepare();
     }
 
     public boolean play() throws IOException, JavaLayerException

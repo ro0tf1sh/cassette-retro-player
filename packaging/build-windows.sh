@@ -99,6 +99,7 @@ cat > "$work/launch4j.xml" <<EOF
     <requiresJdk>false</requiresJdk>
     <requires64Bit>true</requires64Bit>
     <minVersion>21</minVersion>
+    <opt>-XX:TieredStopAtLevel=1</opt>
     <opt>-Dawt.useSystemAAFontSettings=on</opt>
   </jre>
   <versionInfo>

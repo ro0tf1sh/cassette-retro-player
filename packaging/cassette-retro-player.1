@@ -3,15 +3,22 @@
 cassette-retro-player \- your music as mixtapes, on a tape deck that behaves like one
 .SH SYNOPSIS
 .B cassette-retro-player
-.RI [ java-option ...]
+.RB [ \-\-background ]
+.RI [ folder ]
 .SH DESCRIPTION
 Drag a handful of songs into the window and you get a cassette with two sides, a label you can design
 and a tape that remembers where you stopped. The deck has a tape counter, VU meters, auto reverse,
 track search and recording. It plays MP3 by itself and Opus, FLAC, M4A, Ogg Vorbis and WAV through
 .BR ffmpeg (1).
+.PP
+With a folder, the cassette of that folder is put into the deck. If the player runs already, its window comes
+to the front instead of a second one.
 .SH OPTIONS
-Options are properties of the Java runtime. They go on the command line or, one per line, into the
-options file.
+.TP
+.B \-\-background
+Start minimized and wait for NFC cards.
+.PP
+Options are properties of the Java runtime. They go, one per line, into the options file.
 .TP
 .BI \-Dcassette.language= en|de
 Language of menus and tips. The default is that of the system.

@@ -252,7 +252,8 @@ public class PruefstandDeck
         // Bibliotheken von 0.1.2 haben nur eine Etikettfarbe: der Design-Editor darf daran nicht scheitern
         c.getDesignDataModel().setLabelColor(new java.awt.Color[] { java.awt.Color.ORANGE });
         boolean[] offen = { false };
-        auf(() -> { main.designEditorWidget.setCassette(c); offen[0] = true; });
+        pruefe("der Gestaltungs-Editor wird erst gebaut, wenn er gebraucht wird", !main.isDesignEditorMade());
+        auf(() -> { main.getDesignEditor().setCassette(c); main.selectPanel(MainWindow.CardPanel.DESIGN_EDITOR); offen[0] = main.getDesignEditor().isVisible(); main.selectPanel(MainWindow.CardPanel.PLAYER); });
         pruefe("Design-Editor oeffnet eine Kassette mit nur einer Etikettfarbe", offen[0] && c.getDesignDataModel().getLabelColor().length == 2
                 && c.getDesignDataModel().getLabelColor()[1].equals(java.awt.Color.ORANGE));
         c.getDesignDataModel().setLabelColor(null);
@@ -289,6 +290,7 @@ public class PruefstandDeck
         pruefe("Mini: kleine Taste Wenden dreht die Kassette um", warte(3, () -> c.getCurrentSide() != seiteVorher));
         auf(() -> mini.press("Flip"));
         warte(3, () -> c.getCurrentSide() == seiteVorher);
+        auf(() -> c.setCurrentFrame(t2 + 60)); // mitten im Band: vom Anfang aus waere der Ruecklauf vorbei, bevor jemand hinsieht
         auf(() -> mini.press("Fast forward"));
         pruefe("Mini: kleine Taste Vorspulen spult und leuchtet", warte(3, () -> pm.getStatus() == Status.FFWD) && mini.isDown("Fast forward"));
         auf(() -> mini.press("Rewind"));

@@ -42,6 +42,12 @@ final public class TrackSearch
             this.startSeconds = startSeconds;
         }
 
+        /** The start of a side, for whoever wants the cassette and no certain track. */
+        public Hit(Cassette cassette, int cassetteIndex, Cassette.Side side)
+        {
+            this(cassette, cassetteIndex, side, 0, "", "", getName(cassette), 0);
+        }
+
         /** One line for a list: what it is and where it lies. */
         public String getTrackText()
         {

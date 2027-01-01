@@ -53,6 +53,9 @@ public class AudioPlayer
      */
     private boolean     complete = false;
 
+    /** Fork: closed by whoever plays the track, on every way out. */
+    private InputStream stream;
+
     private int         lastPosition = 0;
     
     private Object      currentFrameSynchronizer = new Object();
@@ -67,8 +70,17 @@ public class AudioPlayer
         this(stream, null); 
     }
     
+    /** Fork: for a stream that does not begin with the first frame of the track but with this one. */
+    public AudioPlayer(InputStream stream, int firstFrame) throws JavaLayerException
+    {
+        this(stream, null);
+
+        this.currentFrame = firstFrame;
+    }
+
     public AudioPlayer(InputStream stream, AudioDevice device) throws JavaLayerException
     {
+        this.stream = stream;
         bitstream = new Bitstream(stream);      
         decoder = new Decoder();
 
@@ -78,6 +90,12 @@ public class AudioPlayer
             audio = FactoryRegistry.systemRegistry().createAudioDevice();
 
         audio.open(decoder);
+    }
+
+    /** Fork: the file is not left open. */
+    public void closeStream() throws java.io.IOException
+    {
+        this.stream.close();
     }
 
     public FloatControl getControl(Control.Type control) throws JavaLayerException
@@ -141,6 +159,15 @@ public class AudioPlayer
         return ret;
     }
         
+    /** Fork: lets sound out what was decoded already. For a track that is ended before its file is. */
+    public void finish()
+    {
+        AudioDevice out = audio;
+
+        if (out != null)
+            out.flush();
+    }
+
     /**
      * Cloases this player. Any audio currently playing is stopped
      * immediately. 

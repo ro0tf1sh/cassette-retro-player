@@ -5,14 +5,14 @@
 # jeder Lauf bekommt einen eigenen Probeordner als Heimatverzeichnis und eine Attrappe der Bandmaschine.
 # Die Aufnahme nimmt einen von ffmpeg erzeugten Testton auf, nie den echten Ton des Rechners.
 #   test/run.sh            alle Staende
-#   test/run.sh ton deck   nur die genannten (regal, ton, deck, band, aufnahme, ordner, jahr)
+#   test/run.sh ton deck   nur die genannten (regal, ton, mp3, deck, band, aufnahme, ordner, jahr, menue, karte, start, lieder)
 set -u
 hier="$(cd "$(dirname "$0")/.." && pwd)"
 cd "$hier" || exit 2
 arbeit="$(mktemp -d "${TMPDIR:-/tmp}/cassette-pruefen.XXXXXX")"
 trap 'chmod -R u+rwX "$arbeit" 2>/dev/null; rm -rf "$arbeit"' EXIT
 cp='test/out:out:vendor/iamd-ui-orgjson:libs/*'
-staende="${*:-regal ton deck band aufnahme ordner jahr}"
+staende="${*:-regal ton mp3 deck band aufnahme ordner jahr menue karte start lieder}"
 
 ./build.sh > "$arbeit/out.log" 2>&1 || { cat "$arbeit/out.log"; echo "BAU FEHLGESCHLAGEN"; exit 2; }
 mkdir -p test/out
@@ -42,7 +42,7 @@ lauf() {  # Name, Klasse, Argumente...
     # nie auf dem echten Schreibtisch als Player erscheint. Ohne dbus-run-session bleiben sie aus.
     local bus="" tasten="-Dcassette.mediakeys=off"
     if command -v dbus-run-session > /dev/null 2>&1 && command -v gdbus > /dev/null 2>&1; then bus="dbus-run-session --"; tasten="-Dcassette.mediakeys=on"; fi
-    timeout 600 $bus java -Djava.awt.headless=true -Dcassette.silent=true -Dcassette.language=en $tasten \
+    timeout 600 env -u XDG_CONFIG_HOME -u CASSETTE_LAUNCHER $bus java -Djava.awt.headless=true -Dcassette.silent=true -Dcassette.language=en $tasten \
         -Duser.home="$arbeit/heim-$name" -Djava.util.prefs.userRoot="$arbeit/heim-$name/prefs" \
         -Dcassette.tapemachine="$arbeit/attrappe" -Dcassette.tapemachine.state="$arbeit/attrappe/laeuft" \
         -Dcassette.record.input="-readrate 1 -readrate_initial_burst 0.02 -f lavfi -i sine=frequency=440:sample_rate=48000" \
@@ -70,6 +70,7 @@ for stand in $staende; do
                 echo "regal  uebersprungen (keine Bibliothek zum Kopieren)"
             fi ;;
         ton)  lauf ton PruefstandTon "$arbeit/ton" || gesamt=1 ;;
+        mp3)  lauf mp3 PruefstandMp3 "$arbeit/ton" || gesamt=1 ;;
         deck) lauf deck PruefstandDeck "$arbeit/ton" "$arbeit/bilder" || gesamt=1 ;;
         band)
             printf '#EXTM3U\nton.opus\nton.flac\nton.m4a\nton.ogg\n' > "$arbeit/ton/Probe - Seite A.m3u8"
@@ -79,6 +80,10 @@ for stand in $staende; do
         aufnahme) lauf aufnahme PruefstandAufnahme "$arbeit/ton" "$arbeit/bilder" || gesamt=1 ;;
         ordner) lauf ordner PruefstandOrdner "$arbeit/ton" "$arbeit/bilder" || gesamt=1 ;;
         jahr) lauf jahr PruefstandJahr "$arbeit/ton" "$arbeit/bilder" || gesamt=1 ;;
+        menue) lauf menue PruefstandMenue "$arbeit/ton" "$arbeit/bilder" || gesamt=1 ;;
+        karte) lauf karte PruefstandKarte "$arbeit/ton" || gesamt=1 ;;
+        start) mkdir -p "$arbeit/start"; lauf start PruefstandStart "$arbeit/start" || gesamt=1 ;;
+        lieder) lauf lieder PruefstandLieder "$arbeit/ton" || gesamt=1 ;;
         *) echo "unbekannter Stand: $stand"; gesamt=2 ;;
     esac
 done

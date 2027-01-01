@@ -216,6 +216,9 @@ public class CassetteLibrarySerialization
             if (inputCassette.getTapeMinutes() > 0)
                 cassette.put("tapeMinutes", inputCassette.getTapeMinutes());
 
+            if (!inputCassette.getCards().isEmpty())
+                cassette.put("cards", new JSONArray(inputCassette.getCards()));
+
             cassette.put("sideA", createSide(inputCassette.getCassetteSide(iamd.cassetteplayer.Cassette.Side.A)));
             cassette.put("sideB", createSide(inputCassette.getCassetteSide(iamd.cassetteplayer.Cassette.Side.B)));
 
@@ -279,6 +282,11 @@ public class CassetteLibrarySerialization
 
                 if (cassette.optInt("tapeMinutes", 0) > 0)
                     inputCassette.setTapeMinutes(cassette.getInt("tapeMinutes"));
+
+                JSONArray cards = cassette.optJSONArray("cards");
+
+                for (int card = 0; cards != null && card < cards.length(); card ++)
+                    inputCassette.getCards().add(String.valueOf(cards.get(card)));
 
                 JSONObject design = cassette.getJSONObject("design");
                 inputCassette.getDesignDataModel().setDesign(CassetteDesign.valueOf(design.getString("type")));

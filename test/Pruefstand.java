@@ -103,7 +103,7 @@ public class Pruefstand
         bild(w, new File(bilder, "regal-1-oben.png"));
         pruefe("Spalten = 4", w.getColumns() == 4);
 
-        // Maus ueber die zweite Kassette der ersten Reihe, dann neu zeichnen (das Zeichnen bestimmt, was unter der Maus liegt)
+        // Maus ueber das zweite Feld der ersten Reihe (im ersten steht die Flaeche fuer Neues, also Kassette 1), dann neu zeichnen (das Zeichnen bestimmt, was unter der Maus liegt)
         int x = 1400 / 4 + 175, y = 110;
         for (MouseMotionListener l : w.getMouseMotionListeners()) l.mouseMoved(new MouseEvent(w, MouseEvent.MOUSE_MOVED, 0, 0, x, y, 0, false));
         bild(w, new File(bilder, "regal-2-maus.png"));
@@ -113,7 +113,7 @@ public class Pruefstand
         for (MouseListener l : w.getMouseListeners()) l.mouseReleased(new MouseEvent(w, MouseEvent.MOUSE_RELEASED, 0, 0, x, y, 1, false, MouseEvent.BUTTON3));
         pruefe("Loslassen der rechten Taste oeffnet keine Kassette", anzahl[0] == 1);
         for (MouseListener l : w.getMouseListeners()) l.mouseReleased(new MouseEvent(w, MouseEvent.MOUSE_RELEASED, 0, 0, x, y, 1, false, MouseEvent.BUTTON1));
-        pruefe("Linksklick oeffnet die Kassette", anzahl[0] == 2 && !gemeldet[0].isPopupTrigger() && lib.getCurrentCassette() == lib.getCassettes()[1]);
+        pruefe("Linksklick oeffnet die Kassette", anzahl[0] == 2 && !gemeldet[0].isPopupTrigger() && lib.getCurrentCassette() == lib.getCassettes()[0]);
 
         // Mausrad: 12 Rasten nach unten, dann weit ueber das Ende hinaus
         for (int i = 0; i < 12; i ++) for (MouseWheelListener l : w.getMouseWheelListeners()) l.mouseWheelMoved(new MouseWheelEvent(w, MouseEvent.MOUSE_WHEEL, 0, 0, x, y, 0, false, MouseWheelEvent.WHEEL_UNIT_SCROLL, 3, 1));

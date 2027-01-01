@@ -169,6 +169,12 @@ public class PruefstandOrdner
         auf(() -> f.setResult(musik.toFile(), new MusicFolder.Scan(), new ArrayList<>()));
         pruefe("Fenster, leerer Ordner: nichts zu zeigen, Tasten aus (" + f.getStatusText() + ")", f.getShownCount() == 0 && !f.canMixtape() && !f.canMakeCassette() && f.getStatusText().startsWith("0 music files"));
 
+        auf(() -> f.mixtapeWhenReady());
+        pruefe("Mixtape aus leerem Ordner: sagt warum nichts geschieht (" + f.getStatusText() + ")", f.getStatusText().startsWith("There is no music"));
+        auf(() -> f.setResult(musik.toFile(), suche, new ArrayList<>()));
+        auf(() -> f.mixtapeWhenReady());
+        pruefe("Mixtape ohne uebrige Musik: sagt warum nichts geschieht", f.getStatusText().startsWith("All music of this folder is on your cassettes"));
+
         // --- der Vorschlag des Mixtapes, mit allen echten Dateien des Ordners und einer Seite von 16 Sekunden (zwei Titel zu 6 s)
         List<File> echte = suche.files;
         MixtapePanel[] vor = { null }; boolean[] zu = { false };

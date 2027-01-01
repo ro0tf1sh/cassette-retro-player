@@ -1,445 +1,543 @@
 package iamd.cassetteplayer.ui;
 
-import iamd.cassetteplayer.Texts;
 import java.awt.BorderLayout;
 import java.awt.Color;
-import java.awt.Component;
+import java.awt.FlowLayout;
 import java.awt.Font;
+import java.awt.GridBagConstraints;
+import java.awt.GridBagLayout;
 import java.awt.GridLayout;
+import java.awt.Insets;
 import java.awt.event.ActionEvent;
-import java.awt.event.ActionListener;
+import java.awt.event.KeyEvent;
 import java.awt.event.MouseAdapter;
 import java.awt.event.MouseEvent;
-import java.awt.event.MouseListener;
 import java.io.File;
 import java.io.IOException;
-import java.lang.reflect.Field;
 import java.util.ArrayList;
-import java.util.Arrays;
+import java.util.EnumMap;
+import java.util.List;
+import java.util.Map;
 
+import javax.swing.AbstractAction;
+import javax.swing.AbstractButton;
+import javax.swing.BorderFactory;
 import javax.swing.JButton;
 import javax.swing.JComponent;
+import javax.swing.JFileChooser;
 import javax.swing.JLabel;
 import javax.swing.JMenuItem;
+import javax.swing.JOptionPane;
 import javax.swing.JPanel;
 import javax.swing.JPopupMenu;
+import javax.swing.JScrollPane;
 import javax.swing.JTable;
-import javax.swing.border.Border;
-import javax.swing.border.EmptyBorder;
-import javax.swing.border.LineBorder;
+import javax.swing.JTextField;
+import javax.swing.KeyStroke;
 import javax.swing.border.TitledBorder;
+import javax.swing.event.DocumentEvent;
+import javax.swing.event.DocumentListener;
+import javax.swing.filechooser.FileFilter;
 import javax.swing.table.DefaultTableModel;
 
-import org.jaudiotagger.audio.exceptions.CannotReadException;
-import org.jaudiotagger.audio.exceptions.InvalidAudioFrameException;
-import org.jaudiotagger.audio.exceptions.ReadOnlyFileException;
-import org.jaudiotagger.tag.TagException;
-
 import iamd.cassetteplayer.Cassette;
-import iamd.cassetteplayer.model.CassetteLibraryDataModel;
 import iamd.cassetteplayer.Cassette.Side;
-import iamd.cassetteplayer.audio.MP3FilePlayerWrapper;
+import iamd.cassetteplayer.CassetteSide;
+import iamd.cassetteplayer.Texts;
 import iamd.cassetteplayer.audio.AudioFormats;
-import iamd.ui.AttributeEditorListener;
-import iamd.ui.BorderListPanelGenerator;
+import iamd.cassetteplayer.audio.MP3FilePlayer;
+import iamd.cassetteplayer.audio.MP3FilePlayerWrapper;
+import iamd.cassetteplayer.audio.MP3FilePlayerWrapper.MP3CachedData;
+import iamd.cassetteplayer.model.CassetteLibraryDataModel;
+import iamd.cassetteplayer.model.MusicFolder;
 import iamd.ui.ErrorMessage;
-import iamd.ui.TextLineEditor;
-import javazoom.jl.decoder.JavaLayerException;
-import net.iharder.dnd.FileDrop;
 
+/**
+ * The songs of a cassette and what is written on it.
+ *
+ * Fork: written anew. Songs could only be moved and removed in a menu of the right mouse key, which never opened on
+ * Linux, where that key reports itself when it is pressed and not when it is let go. Now there are keys in sight.
+ */
 @SuppressWarnings("serial")
 public class CassetteContentEditorWidget extends JPanel
 {
     public interface Listener
     {
         public void onLeave();
+
+        /** The songs of this cassette are about to change. */
+        public void beforeChange(Cassette cassette);
+
+        /** Reads files. What cannot be read goes to <code>skipped</code>. */
+        public List<MP3CachedData> read(List<File> files, List<File> skipped) throws Exception;
     }
-    
-    final private ArrayList<Listener> listeners = new ArrayList<Listener>();
 
-    public void addListener(Listener listener)
+    static final private String ADD = "Add songs...", UP = "Move up", DOWN = "Move down", OTHER_SIDE = "To the other side", REMOVE = "Remove", DONE = "Done";
+
+    private Listener listener = null;
+    private Cassette currentCassette = null;
+    private File lastFolder = null;
+    final private Map<Side, SidePanel> sides = new EnumMap<Side, SidePanel>(Side.class);
+    final private JButton doneButton = new JButton(Texts.t(DONE));
+
+    public void setListener(Listener listener)
     {
-        this.listeners.add(listener);
+        this.listener = listener;
     }
-
-    class CassetteTrackObject
-    {
-        final private MP3FilePlayerWrapper file;
-        
-        public CassetteTrackObject(MP3FilePlayerWrapper file)
-        {
-            this.file = file;
-        }
-        
-        public String toString()
-        {
-            return this.file.getTitle();
-        }
-    }
-    
-    final private DefaultTableModel tableModelA = new DefaultTableModel()
-    {
-        @Override
-        public boolean isCellEditable(int row, int column)
-        {
-           return false;
-        }
-    };
-
-    final private DefaultTableModel tableModelB = new DefaultTableModel()
-    {
-        @Override
-        public boolean isCellEditable(int row, int column)
-        {
-           return false;
-        }
-    };
-
-    public String headerLineA = "", bodyTextA = "";
-    public String headerLineB = "", bodyTextB = "";
-    
-    private TextLineEditor headerLineEditorA = new TextLineEditor();
-    private TextLineEditor headerLineEditorB = new TextLineEditor();
-    private TextLineEditor bodyTextEditorA = new TextLineEditor();
-    private TextLineEditor bodyTextEditorB = new TextLineEditor();
-    
-    private Cassette currentCassette;
 
     public CassetteContentEditorWidget(CassetteLibraryDataModel libraryDataModel)
     {
-        this.setLayout(new BorderLayout());
-        
-        this.tableModelA.setColumnIdentifiers(new Object[] { "Title", "Artist", "Album", "Duration"});
-        this.tableModelB.setColumnIdentifiers(new Object[] { "Title", "Artist", "Album", "Duration"});
+        super(new BorderLayout());
 
-        JTable tableA = new JTable();
-        tableA.setAutoCreateColumnsFromModel(true);
-        tableA.setModel(this.tableModelA);
-        
-        JTable tableB = new JTable();
-        tableB.setAutoCreateColumnsFromModel(true);
-        tableB.setModel(this.tableModelB);
+        JPanel both = new JPanel(new GridLayout(2, 1, 0, 6));
 
-        BorderListPanelGenerator generatorA = new BorderListPanelGenerator(BorderLayout.NORTH);
-        generatorA.add(createTextLineEditor(headerLineEditorA, Texts.t("Header line:"), this, "headerLineA"));
-        generatorA.add(createTextLineEditor(bodyTextEditorA,   Texts.t("Body text:"),   this, "bodyTextA"));
-
-        BorderListPanelGenerator tableAGenerator = new BorderListPanelGenerator(BorderLayout.NORTH);
-        tableAGenerator.add(tableA.getTableHeader());
-        tableAGenerator.add(tableA);
-        generatorA.add(componentWithBorder(componentWithBorder(tableAGenerator.extractPanel(), new LineBorder(Color.LIGHT_GRAY)), new EmptyBorder(2, 2, 2, 2)));
-        
-        BorderListPanelGenerator generatorB = new BorderListPanelGenerator(BorderLayout.NORTH);
-        generatorB.add(createTextLineEditor(headerLineEditorB, Texts.t("Header line:"), this, "headerLineB"));
-        generatorB.add(createTextLineEditor(bodyTextEditorB,   Texts.t("Body text:"),   this, "bodyTextB"));
-
-        BorderListPanelGenerator tableBGenerator = new BorderListPanelGenerator(BorderLayout.NORTH);
-        tableBGenerator.add(tableB.getTableHeader());
-        tableBGenerator.add(tableB);
-        generatorB.add(componentWithBorder(componentWithBorder(tableBGenerator.extractPanel(), new LineBorder(Color.LIGHT_GRAY)), new EmptyBorder(2, 2, 2, 2)));
-        
-        TitledBorder painterBorder = new TitledBorder("Cassette");
-        painterBorder.setTitleFont(painterBorder.getTitleFont().deriveFont(14.f).deriveFont(Font.BOLD));
-        
-        TitledBorder sideABorder = new TitledBorder(Texts.t("Side A"));
-        sideABorder.setTitleFont(painterBorder.getTitleFont());
-        
-        TitledBorder sideBBorder = new TitledBorder(Texts.t("Side B"));
-        sideBBorder.setTitleFont(sideABorder.getTitleFont());
-        
-        JPanel generator = new JPanel(new GridLayout(2, 1));
-        generator.add(componentWithBorder(componentWithBorder(generatorA.extractPanel(), sideABorder), new EmptyBorder(15, 15, 15, 15)));
-        generator.add(componentWithBorder(componentWithBorder(generatorB.extractPanel(), sideBBorder), new EmptyBorder(15, 15, 15, 15)));
-
-        MouseListener tableMouseListener = new MouseAdapter()
+        for (Side side : Side.values())
         {
-            @Override
-            public void mouseReleased(MouseEvent e)
-            {
-                JTable table = ((JTable) e.getSource());
-                
-                int row = table.rowAtPoint(e.getPoint());
-                
-                if (row != -1)
-                {
-                    table.setRowSelectionInterval(row, row);
-                    
-                    CassetteTrackObject track = (CassetteTrackObject) table.getModel().getValueAt(row, 0);
-                    
-                    if (e.isPopupTrigger())
-                    {
-                        JPopupMenu menu = new JPopupMenu();
-                        
-                        JMenuItem moveUpMenuItem = new JMenuItem(Texts.t("Move up"));
-                        moveUpMenuItem.setEnabled(row > 0 || table == tableB);
-                        moveUpMenuItem.addActionListener(new ActionListener()
-                        {
-                            @Override
-                            public void actionPerformed(ActionEvent e)
-                            {
-                                try
-                                {
-                                    currentCassette.moveTrackUp(table == tableA ? Side.A : Side.B, row);
-                                }
-                                catch (IOException | JavaLayerException
-                                        | CannotReadException | TagException
-                                        | ReadOnlyFileException
-                                        | InvalidAudioFrameException e1)
-                                {
-                                    ErrorMessage.showErrorMessage(e1);
-                                }
-                                
-                                CassetteContentEditorWidget.this.setCassette(currentCassette);
-                            }
-                        });
-                        menu.add(moveUpMenuItem);
+            SidePanel panel = new SidePanel(side);
 
-                        JMenuItem moveDownMenuItem = new JMenuItem(Texts.t("Move down"));
-                        moveDownMenuItem.setEnabled(row < table.getRowCount() || table == tableA);
-                        moveDownMenuItem.addActionListener(new ActionListener()
-                        {
-                            @Override
-                            public void actionPerformed(ActionEvent e)
-                            {
-                                try
-                                {
-                                    currentCassette.moveTrackDown(table == tableA ? Side.A : Side.B, row);
-                                }
-                                catch (IOException | JavaLayerException
-                                        | CannotReadException | TagException
-                                        | ReadOnlyFileException
-                                        | InvalidAudioFrameException e1)
-                                {
-                                    ErrorMessage.showErrorMessage(e1);
-                                }
-                                
-                                CassetteContentEditorWidget.this.setCassette(currentCassette);
-                            }
-                        });
-                        menu.add(moveDownMenuItem);
-                        
-                        JMenuItem removeMenuItem = new JMenuItem(Texts.t("Remove"));
-                        removeMenuItem.addActionListener(new ActionListener()
-                        {
-                            @Override
-                            public void actionPerformed(ActionEvent e)
-                            {
-                                try
-                                {
-                                    currentCassette.removeTrack(table == tableA ? Side.A : Side.B, row);
-                                }
-                                catch (IOException | JavaLayerException
-                                        | CannotReadException | TagException
-                                        | ReadOnlyFileException
-                                        | InvalidAudioFrameException e1)
-                                {
-                                    ErrorMessage.showErrorMessage(e1);
-                                }
-                                
-                                CassetteContentEditorWidget.this.setCassette(currentCassette);
-                            }
-                        });
-                        menu.add(removeMenuItem);
-                        
-                        JMenuItem openFileLocationMenuItem = new JMenuItem(Texts.t("Open file location..."));
-                        openFileLocationMenuItem.addActionListener(new ActionListener()
-                        {
-                            @Override
-                            public void actionPerformed(ActionEvent e)
-                            {
-                                try
-                                {
-                                    // Fork: the file manager of this system, not only the one of Windows
-                                    if (System.getProperty("os.name", "").startsWith("Windows"))
-                                        Runtime.getRuntime().exec(new String[] { "explorer.exe", "/select," + track.file.file });
-                                    else if (track.file.file != null && track.file.file.getParentFile() != null)
-                                        java.awt.Desktop.getDesktop().open(track.file.file.getParentFile());
-                                }
-                                catch(IOException e1)
-                                {
-                                    ErrorMessage.showErrorMessage(e1);
-                                }
-                            }
-                        });
-                        menu.add(openFileLocationMenuItem);
+            this.sides.put(side, panel);
+            both.add(panel);
+        }
 
-                        menu.show(e.getComponent(), e.getX(), e.getY());
-                    }
-                }
-            }
-        };
-        
-        tableA.addMouseListener(tableMouseListener);
-        tableB.addMouseListener(tableMouseListener);
-        
-        // Fork: drag and drop needs a screen, a test bench has none
-        if (!java.awt.GraphicsEnvironment.isHeadless()) FileDropZone.install(tableA, new FileDrop.Listener()
+        both.setBorder(BorderFactory.createEmptyBorder(8, 10, 8, 10));
+        this.doneButton.addActionListener(e ->
         {
-            @Override
-            public void filesDropped(File[] files)
-            {
-                try
-                {
-                    currentCassette.addTracks(Side.A, AudioFormats.expand(files));
-                }
-                catch (IOException | JavaLayerException | CannotReadException
-                        | TagException | ReadOnlyFileException
-                        | InvalidAudioFrameException e1)
-                {
-                    ErrorMessage.showErrorMessage(e1);
-                }
-                
-                setCassette(currentCassette);
-            }
+            this.currentCassette = null;
+
+            if (this.listener != null)
+                this.listener.onLeave();
         });
-        
-        // Fork: drag and drop needs a screen, a test bench has none
-        if (!java.awt.GraphicsEnvironment.isHeadless()) FileDropZone.install(tableB, new FileDrop.Listener()
-        {
-            @Override
-            public void filesDropped(File[] files)
-            {
-                try
-                {
-                    currentCassette.addTracks(Side.B, AudioFormats.expand(files));
-                }
-                catch (IOException | JavaLayerException | CannotReadException
-                        | TagException | ReadOnlyFileException
-                        | InvalidAudioFrameException e1)
-                {
-                    ErrorMessage.showErrorMessage(e1);
-                }
-                
-                setCassette(currentCassette);
-            }
-        });
-        
-        JButton returnToLibraryButton = new JButton(Texts.t("Return"));
-        returnToLibraryButton.addActionListener(new ActionListener()
-        {
-            @Override
-            public void actionPerformed(ActionEvent e)
-            {
-                if (currentCassette != null)
-                    updateCassette();
-                
-                currentCassette = null;
-                
-                for (Listener listener : CassetteContentEditorWidget.this.listeners)
-                    listener.onLeave();
-            }
-        });
-        
-        JPanel bottomPanel = new JPanel(new GridLayout(1, 2));
-        bottomPanel.add(returnToLibraryButton);
-        
-        this.add(generator);
-        this.add(bottomPanel, BorderLayout.SOUTH);
-    }
 
-    private Component createTextLineEditor(TextLineEditor lineEditor, String label, Object object, String fieldName)
-    {
-        JPanel messagePanel = new JPanel(new BorderLayout());
-        messagePanel.add(componentWithBorder(new JLabel(label), new EmptyBorder(2, 5, 2, 5)), BorderLayout.WEST);
-        lineEditor.bindValue(object, fieldName);
-        lineEditor.addAttributeEditionListener(new AttributeEditorListener<String>()
-        {
-            @Override
-            public void attributeModified(Object editingObject, Field editingField, String value)
-            {
-                updateCassette();
-            }
-        });
-        messagePanel.add(lineEditor);
-        return componentWithBorder(messagePanel, new EmptyBorder(2, 2, 2, 2));
-    }
-
-    static private JComponent componentWithBorder(JComponent component, Border border)
-    {
-        JPanel panel = new JPanel(new BorderLayout());
-        panel.setBorder(border);
-        panel.add(component);
-        return panel;
-    }
-
-    protected void updateCassette()
-    {
-        this.currentCassette.getCassetteSide(Side.A).setPrintedText(this.headerLineA, this.bodyTextA);
-        this.currentCassette.getCassetteSide(Side.B).setPrintedText(this.headerLineB, this.bodyTextB);
-        
-        this.currentCassette.invalidateCache();
+        this.add(both, BorderLayout.CENTER);
+        this.add(this.doneButton, BorderLayout.SOUTH);
     }
 
     public void setCassette(Cassette cassette)
     {
         this.currentCassette = cassette;
-        
-        this.headerLineA = cassette.getCassetteSide(Side.A).getHeaderLine();
-        this.headerLineB = cassette.getCassetteSide(Side.B).getHeaderLine();
-        this.bodyTextA = cassette.getCassetteSide(Side.A).getBodyText();
-        this.bodyTextB = cassette.getCassetteSide(Side.B).getBodyText();
-        
-        this.headerLineEditorA.initializeValue(this.headerLineA);
-        this.headerLineEditorB.initializeValue(this.headerLineB);
-        this.bodyTextEditorA.initializeValue(this.bodyTextA);
-        this.bodyTextEditorB.initializeValue(this.bodyTextB);
-        
-        while (this.tableModelA.getRowCount() > 0)
-            this.tableModelA.removeRow(0);
-    
-        while (this.tableModelB.getRowCount() > 0)
-            this.tableModelB.removeRow(0);
-        
-        double totalTrackLengthA = 0;
-        double totalNoiseLengthA = 0;
-        
-        for (MP3FilePlayerWrapper file : Arrays.asList(cassette.getCassetteSide(Side.A).getAllAudioPlayers()))
-        {
-            if (file.file == null)
-            {
-                totalNoiseLengthA += file.getTrackLength();
-            }
-            else
-            {
-                totalTrackLengthA += file.getTrackLength();
-                
-                if (totalNoiseLengthA > 0)
-                    throw new AssertionError();
-                
-                this.tableModelA.addRow(
-                        new Object[] { new CassetteTrackObject(file), file.getArtist(), file.getAlbum(), file.getTrackLengthAsString() });
-            }
-        }
-        
-        double totalNoiseLengthB = 0;
-        double totalTrackLengthB = 0;
-        
-        for (MP3FilePlayerWrapper file : Arrays.asList(cassette.getCassetteSide(Side.B).getAllAudioPlayers()))
-        {
-            if (file.file == null)
-            {
-                totalNoiseLengthB += file.getTrackLength();
-            }
-            else
-            {
-                totalTrackLengthB += file.getTrackLength();
-                
-                if (totalNoiseLengthB > 0)
-                    throw new AssertionError();
-                
-                this.tableModelB.addRow(
-                        new Object[] { new CassetteTrackObject(file), file.getArtist(), file.getAlbum(), file.getTrackLengthAsString() });
-            }
-        }
-        
-        
-        if (totalNoiseLengthA > 0 && totalNoiseLengthB > 0)
-            throw new AssertionError();
-        
-        // Fork: the sides are as long as each other in time, no longer in frames (see Cassette.initialize)
-        if (Math.abs(this.currentCassette.getCassetteSide(Side.A).getDurationSeconds() - this.currentCassette.getCassetteSide(Side.B).getDurationSeconds()) > 0.1)
-            throw new AssertionError();
 
-        this.currentCassette.invalidateCache();
+        for (SidePanel panel : this.sides.values())
+            panel.show(cassette.getCassetteSide(panel.side));
+    }
+
+    // ---- also for tests
+
+    /** A key by its English name; without a side the one that closes the editor. */
+    public AbstractButton getKey(Side side, String name)
+    {
+        return side == null ? this.doneButton : this.sides.get(side).keys.get(name);
+    }
+
+    public JTable getTable(Side side)
+    {
+        return this.sides.get(side).table;
+    }
+
+    public void select(Side side, int... rows)
+    {
+        this.sides.get(side).select(rows);
+    }
+
+    public void setPrinted(Side side, String name, String text)
+    {
+        this.sides.get(side).name.setText(name);
+        this.sides.get(side).text.setText(text);
+    }
+
+    /** Puts files and playlists at the end of a side. A song that is on the cassette already is left out. */
+    public void add(Side side, File[] dropped)
+    {
+        if (this.currentCassette == null)
+            return;
+
+        final Cassette cassette = this.currentCassette;
+
+        try
+        {
+            java.util.Set<String> known = new java.util.HashSet<String>();
+
+            for (Side each : Side.values())
+            {
+                for (MP3FilePlayerWrapper track : cassette.getCassetteSide(each).getAudioPlayersWithNoNoise())
+                    known.add(MusicFolder.key(track.file));
+            }
+
+            List<File> wanted = new ArrayList<File>(), twice = new ArrayList<File>(), skipped = new ArrayList<File>();
+
+            for (File file : AudioFormats.expand(dropped))
+                (known.add(MusicFolder.key(file)) ? wanted : twice).add(file);
+
+            List<MP3CachedData> read = wanted.isEmpty() ? new ArrayList<MP3CachedData>() : this.listener.read(wanted, skipped);
+
+            if (!read.isEmpty())
+            {
+                Map<Side, List<MP3FilePlayerWrapper>> tracks = this.getTracks();
+                int first = tracks.get(side).size();
+                int[] rows = new int[read.size()];
+
+                for (int i = 0; i < rows.length; i ++)
+                {
+                    tracks.get(side).add(cassette.createTrack(read.get(i)));
+                    rows[i] = first + i;
+                }
+
+                this.arrange(tracks, side, rows);
+            }
+
+            String message = (twice.isEmpty() ? "" : Texts.t("Already on this cassette and left out: %s", name(twice)) + "\n")
+                    + (skipped.isEmpty() ? "" : Texts.t("Could not be read and was left out: %s", name(skipped)));
+
+            if (!message.isEmpty() && !java.awt.GraphicsEnvironment.isHeadless())
+                JOptionPane.showMessageDialog(this, message.trim(), Texts.t("Add songs to side %s", side), JOptionPane.INFORMATION_MESSAGE);
+        }
+        catch (java.util.concurrent.CancellationException e)
+        {
+            // called off: the cassette stays as it was
+        }
+        catch (Exception e)
+        {
+            ErrorMessage.showErrorMessage(e);
+        }
+    }
+
+    static private String name(List<File> files)
+    {
+        return files.size() == 1 ? files.get(0).getName() : Texts.t("%s and %d more", files.get(0).getName(), files.size() - 1);
+    }
+
+    private Map<Side, List<MP3FilePlayerWrapper>> getTracks()
+    {
+        Map<Side, List<MP3FilePlayerWrapper>> tracks = new EnumMap<Side, List<MP3FilePlayerWrapper>>(Side.class);
+
+        for (Side side : Side.values())
+            tracks.put(side, new ArrayList<MP3FilePlayerWrapper>(this.currentCassette.getCassetteSide(side).getAudioPlayersWithNoNoise()));
+
+        return tracks;
+    }
+
+    private void arrange(Map<Side, List<MP3FilePlayerWrapper>> tracks, Side side, int[] selection) throws Exception
+    {
+        if (this.listener != null)
+            this.listener.beforeChange(this.currentCassette);
+
+        this.currentCassette.arrange(tracks.get(Side.A), tracks.get(Side.B));
+        this.setCassette(this.currentCassette);
+        this.select(side, selection);
+    }
+
+    private void press(Side side, String key)
+    {
+        if (this.currentCassette == null)
+            return;
+
+        if (key.equals(ADD))
+        {
+            this.choose(side);
+            return;
+        }
+
+        int[] rows = this.sides.get(side).table.getSelectedRows();
+
+        if (rows.length == 0)
+            return;
+
+        Map<Side, List<MP3FilePlayerWrapper>> all = this.getTracks();
+        List<MP3FilePlayerWrapper> tracks = all.get(side);
+        Side selected = side;
+        int[] selection = new int[0];
+
+        if (key.equals(UP) || key.equals(DOWN))
+        {
+            int step = key.equals(UP) ? -1 : 1;
+
+            if (rows[0] + step < 0 || rows[rows.length - 1] + step >= tracks.size())
+                return;
+
+            selection = new int[rows.length];
+
+            for (int i = 0; i < rows.length; i ++)
+            {
+                int row = rows[step < 0 ? i : rows.length - 1 - i];
+
+                tracks.add(row + step, tracks.remove(row));
+                selection[i] = row + step;
+            }
+        }
+        else
+        {
+            List<MP3FilePlayerWrapper> taken = new ArrayList<MP3FilePlayerWrapper>();
+
+            for (int i = rows.length - 1; i >= 0; i --)
+                taken.add(0, tracks.remove(rows[i]));
+
+            if (key.equals(OTHER_SIDE))
+            {
+                selected = side.reverse();
+                selection = new int[taken.size()];
+
+                for (int i = 0; i < selection.length; i ++)
+                    selection[i] = all.get(selected).size() + i;
+
+                all.get(selected).addAll(taken);
+            }
+            else if (!tracks.isEmpty())
+            {
+                // the next one is marked, to go on removing
+                selection = new int[] { Math.min(rows[0], tracks.size() - 1) };
+            }
+        }
+
+        try
+        {
+            this.arrange(all, selected, selection);
+        }
+        catch (Exception e)
+        {
+            ErrorMessage.showErrorMessage(e);
+        }
+    }
+
+    private void choose(Side side)
+    {
+        JFileChooser chooser = new JFileChooser(this.lastFolder != null ? this.lastFolder : MusicFolder.get());
+
+        chooser.setMultiSelectionEnabled(true);
+        chooser.setDialogTitle(Texts.t("Add songs to side %s", side));
+        chooser.setFileFilter(new FileFilter()
+        {
+            @Override
+            public boolean accept(File file)
+            {
+                return file.isDirectory() || AudioFormats.isAudio(file) || AudioFormats.isPlaylist(file);
+            }
+
+            @Override
+            public String getDescription()
+            {
+                return Texts.t("Music files and playlists");
+            }
+        });
+
+        if (chooser.showOpenDialog(this) != JFileChooser.APPROVE_OPTION)
+            return;
+
+        this.lastFolder = chooser.getCurrentDirectory();
+        this.add(side, chooser.getSelectedFiles());
+    }
+
+    /** One side: what is written on it, its songs, and the keys for them. */
+    private class SidePanel extends JPanel
+    {
+        final private Side side;
+        final private TitledBorder border;
+        final private JTextField name = new JTextField(), text = new JTextField();
+        final private Map<String, JButton> keys = new java.util.LinkedHashMap<String, JButton>();
+        final private DefaultTableModel model = new DefaultTableModel(new Object[] { Texts.t("Title"), Texts.t("Artist"), Texts.t("Length") }, 0)
+        {
+            @Override
+            public boolean isCellEditable(int row, int column)
+            {
+                return false;
+            }
+        };
+        final private JTable table = new JTable(this.model);
+        private boolean filling = false;
+
+        private SidePanel(final Side side)
+        {
+            super(new BorderLayout(0, 4));
+
+            this.side = side;
+            this.border = new TitledBorder("");
+            this.border.setTitleFont(this.getFont().deriveFont(Font.BOLD, 14f));
+            this.setBorder(this.border);
+
+            JPanel written = new JPanel(new GridBagLayout());
+
+            this.addField(written, 0, "Name of the cassette:", this.name);
+            this.addField(written, 1, "Text on the label:", this.text);
+
+            this.table.setFillsViewportHeight(true);
+            this.table.setRowHeight(22);
+            this.table.setShowVerticalLines(false);
+            this.table.setGridColor(new Color(225, 225, 225));
+            this.table.getTableHeader().setReorderingAllowed(false);
+            this.table.getColumnModel().getColumn(0).setPreferredWidth(380);
+            this.table.getColumnModel().getColumn(1).setPreferredWidth(240);
+            this.table.getColumnModel().getColumn(2).setPreferredWidth(60);
+            this.table.getSelectionModel().addListSelectionListener(e -> this.updateKeys());
+            this.table.addMouseListener(new MouseAdapter()
+            {
+                // Windows reports the menu when the key is let go, Linux and the Mac when it is pressed
+                @Override
+                public void mousePressed(MouseEvent e)
+                {
+                    showMenu(e);
+                }
+
+                @Override
+                public void mouseReleased(MouseEvent e)
+                {
+                    showMenu(e);
+                }
+            });
+            this.table.getInputMap(JComponent.WHEN_FOCUSED).put(KeyStroke.getKeyStroke(KeyEvent.VK_DELETE, 0), REMOVE);
+            this.table.getActionMap().put(REMOVE, new AbstractAction()
+            {
+                @Override
+                public void actionPerformed(ActionEvent e)
+                {
+                    press(side, REMOVE);
+                }
+            });
+
+            JPanel row = new JPanel(new FlowLayout(FlowLayout.LEFT, 4, 0));
+
+            for (String key : new String[] { ADD, UP, DOWN, OTHER_SIDE, REMOVE })
+            {
+                JButton button = new JButton(Texts.t(key));
+
+                button.setName(key);
+                button.setMargin(new Insets(3, 8, 3, 8));
+                button.addActionListener(e -> press(side, key));
+                this.keys.put(key, button);
+                row.add(button);
+            }
+
+            JScrollPane scroll = new JScrollPane(this.table);
+
+            this.add(written, BorderLayout.NORTH);
+            this.add(scroll, BorderLayout.CENTER);
+            this.add(row, BorderLayout.SOUTH);
+
+            // drag and drop needs a screen, a test bench has none
+            if (!java.awt.GraphicsEnvironment.isHeadless())
+                FileDropZone.install(scroll, files -> CassetteContentEditorWidget.this.add(side, files));
+        }
+
+        private void addField(JPanel panel, int row, String label, JTextField field)
+        {
+            GridBagConstraints left = new GridBagConstraints(), right = new GridBagConstraints();
+
+            left.gridy = right.gridy = row;
+            left.anchor = GridBagConstraints.WEST;
+            left.insets = new Insets(1, 2, 1, 8);
+            right.weightx = 1;
+            right.fill = GridBagConstraints.HORIZONTAL;
+            right.insets = new Insets(1, 0, 1, 2);
+            panel.add(new JLabel(Texts.t(label)), left);
+            panel.add(field, right);
+
+            field.getDocument().addDocumentListener(new DocumentListener()
+            {
+                @Override public void insertUpdate(DocumentEvent e)  { write(); }
+                @Override public void removeUpdate(DocumentEvent e)  { write(); }
+                @Override public void changedUpdate(DocumentEvent e) { write(); }
+            });
+        }
+
+        private void write()
+        {
+            if (this.filling || currentCassette == null)
+                return;
+
+            currentCassette.getCassetteSide(this.side).setPrintedText(this.name.getText(), this.text.getText());
+            currentCassette.invalidateCache();
+        }
+
+        private void show(CassetteSide content)
+        {
+            double seconds = 0;
+
+            this.filling = true;
+            this.name.setText(content.getHeaderLine());
+            this.text.setText(content.getBodyText());
+            this.name.setCaretPosition(0);
+            this.text.setCaretPosition(0);
+            this.filling = false;
+            this.model.setRowCount(0);
+
+            for (MP3FilePlayerWrapper track : content.getAudioPlayersWithNoNoise())
+            {
+                String title = track.getTitle();
+
+                seconds += track.getTrackLength();
+                this.model.addRow(new Object[] { title == null || title.trim().isEmpty() ? track.file.getName() : title, track.getArtist(), track.getTrackLengthAsString() });
+            }
+
+            this.border.setTitle(Texts.t("Side " + this.side.name()) + "  \u00b7  " + MP3FilePlayer.getTrackLengthAsString(seconds));
+            this.updateKeys();
+            this.repaint();
+        }
+
+        private void select(int[] rows)
+        {
+            this.table.clearSelection();
+
+            for (int row : rows)
+                this.table.addRowSelectionInterval(row, row);
+
+            if (rows.length > 0)
+                this.table.scrollRectToVisible(this.table.getCellRect(rows[rows.length - 1], 0, true));
+        }
+
+        private void updateKeys()
+        {
+            int first = this.table.getSelectionModel().getMinSelectionIndex(), last = this.table.getSelectionModel().getMaxSelectionIndex();
+
+            this.keys.get(UP).setEnabled(first > 0);
+            this.keys.get(DOWN).setEnabled(last >= 0 && last < this.model.getRowCount() - 1);
+            this.keys.get(OTHER_SIDE).setEnabled(first >= 0);
+            this.keys.get(REMOVE).setEnabled(first >= 0);
+        }
+
+        private void showMenu(MouseEvent e)
+        {
+            int row = this.table.rowAtPoint(e.getPoint());
+
+            if (!e.isPopupTrigger())
+                return;
+
+            if (row >= 0 && !this.table.isRowSelected(row))
+                this.table.setRowSelectionInterval(row, row);
+
+            JPopupMenu menu = new JPopupMenu();
+
+            for (Map.Entry<String, JButton> key : this.keys.entrySet())
+            {
+                JMenuItem item = new JMenuItem(key.getValue().getText());
+
+                item.setEnabled(key.getValue().isEnabled());
+                item.addActionListener(event -> press(this.side, key.getKey()));
+                menu.add(item);
+            }
+
+            if (row >= 0 && currentCassette != null)
+            {
+                File file = currentCassette.getCassetteSide(this.side).getAudioPlayersWithNoNoise().get(row).file;
+                JMenuItem item = new JMenuItem(Texts.t("Open file location..."));
+
+                item.addActionListener(event -> openFolder(file));
+                menu.addSeparator();
+                menu.add(item);
+            }
+
+            menu.show(e.getComponent(), e.getX(), e.getY());
+        }
+    }
+
+    static private void openFolder(File file)
+    {
+        try
+        {
+            if (System.getProperty("os.name", "").startsWith("Windows"))
+                Runtime.getRuntime().exec(new String[] { "explorer.exe", "/select," + file });
+            else if (file.getParentFile() != null)
+                java.awt.Desktop.getDesktop().open(file.getParentFile());
+        }
+        catch (IOException | RuntimeException e)
+        {
+            ErrorMessage.showErrorMessage(e);
+        }
     }
 }

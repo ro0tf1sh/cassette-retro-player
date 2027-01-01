@@ -6,8 +6,12 @@
 # for example  -Dcassette.language=en
 home=/usr/share/cassette-retro-player
 export PIPEWIRE_PROPS='{ application.name = "Cassette Retro Player" application.id = "cassette-retro-player" }'
+# what "Start when I log in" starts
+export CASSETTE_LAUNCHER=cassette-retro-player
 options=""
 file="${XDG_CONFIG_HOME:-$HOME/.config}/cassette-retro-player/options"
 [ -f "$file" ] && options="$(grep -v '^[[:space:]]*#' "$file" | tr '\n' ' ')"
+# Java refines its own machine code while the player starts, on all processors and for longer than the start
+# takes. The player does not need that: it starts faster without, and playing costs hardly more.
 # shellcheck disable=SC2086
-exec java -Dawt.useSystemAAFontSettings=on $options -cp "$home/cassette-retro-player.jar:$home/lib/*" iamd.cassetteplayer.Main "$@"
+exec java -XX:TieredStopAtLevel=1 -Dawt.useSystemAAFontSettings=on $options -cp "$home/cassette-retro-player.jar:$home/lib/*" iamd.cassetteplayer.Main "$@"

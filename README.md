@@ -1,4 +1,4 @@
-<p align="center"><img src="docs/hero.png" alt="Cassette Retro Player: a cassette in the deck, counter, VU meters and the keys of the front panel" width="100%"></p>
+<p align="center"><img src="docs/deck.webp" alt="Cassette Retro Player playing: the reels turn, the counter runs and the two VU needles follow the music" width="100%"></p>
 
 # Cassette Retro Player
 
